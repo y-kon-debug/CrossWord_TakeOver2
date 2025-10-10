@@ -1,0 +1,44 @@
+.crossword-grid-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 1rem;
+}
+
+.crossword-grid {
+  display: grid;
+  gap: 0;
+  border: 2px solid var(--primary-color);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  background-color: white;
+  user-select: none;
+}
+
+.crossword-grid-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem;
+  background: white;
+  border-radius: 12px;
+  border: 2px dashed var(--border-color);
+  color: var(--secondary-color);
+  font-size: 1.125rem;
+}
+
+/* レスポンシブ対応 */
+@media (max-width: 768px) {
+  .crossword-grid-container {
+    padding: 0.5rem;
+  }
+
+  .crossword-grid {
+    border-width: 1px;
+  }
+}
+
+@media (max-width: 480px) {
+  .crossword-grid-container {
+    padding: 0.25rem;
+  }
+}

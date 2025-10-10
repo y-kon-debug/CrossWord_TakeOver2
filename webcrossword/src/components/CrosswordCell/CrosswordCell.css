@@ -1,0 +1,117 @@
+.crossword-cell {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  border: 1px solid var(--border-color);
+  background-color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  font-family: 'Noto Sans JP', sans-serif;
+}
+
+.crossword-cell.blocked {
+  background-color: #000;
+  cursor: default;
+}
+
+.crossword-cell.selected {
+  background-color: var(--cell-active);
+  border: 2px solid var(--primary-color);
+  z-index: 1;
+}
+
+.crossword-cell.highlighted {
+  background-color: var(--cell-highlight);
+}
+
+.crossword-cell.filled {
+  background-color: #f5f5f5;
+}
+
+.crossword-cell:not(.blocked):hover {
+  background-color: var(--cell-highlight);
+}
+
+.cell-number {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: 0.625rem;
+  color: var(--secondary-color);
+  font-weight: 500;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.cell-input {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: transparent;
+  text-align: center;
+  font-size: 1.5rem;
+  font-weight: 500;
+  color: transparent;
+  caret-color: transparent;
+  outline: none;
+  font-family: 'Noto Sans JP', sans-serif;
+  padding: 0;
+  margin: 0;
+  z-index: 2;
+}
+
+.cell-letter {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  font-weight: 500;
+  color: var(--text-color);
+  pointer-events: none;
+  z-index: 1;
+  font-family: 'Noto Sans JP', sans-serif;
+}
+
+/* タブレット・スマートフォン対応 */
+@media (max-width: 768px) {
+  .crossword-cell {
+    width: 40px;
+    height: 40px;
+  }
+
+  .cell-number {
+    font-size: 0.5rem;
+    top: 1px;
+    left: 2px;
+  }
+
+  .cell-input,
+  .cell-letter {
+    font-size: 1.25rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .crossword-cell {
+    width: 32px;
+    height: 32px;
+  }
+
+  .cell-number {
+    font-size: 0.45rem;
+    top: 1px;
+    left: 1px;
+  }
+
+  .cell-input,
+  .cell-letter {
+    font-size: 1rem;
+  }
+}

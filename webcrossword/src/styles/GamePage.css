@@ -1,0 +1,125 @@
+.game-container {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--background-color);
+}
+
+.game-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 2rem;
+  background-color: white;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.game-header h1 {
+  font-size: 1.5rem;
+  color: var(--primary-color);
+  margin: 0;
+}
+
+.back-button {
+  background: none;
+  border: none;
+  color: var(--primary-color);
+  cursor: pointer;
+  font-size: 1rem;
+  padding: 0.5rem 1rem;
+}
+
+.back-button:hover {
+  background-color: var(--cell-highlight);
+  border-radius: 4px;
+}
+
+.game-info {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.game-content {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 350px;
+  gap: 2rem;
+  padding: 2rem;
+  max-width: 1400px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.crossword-section {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.clues-section {
+  background: white;
+  border-radius: 12px;
+  padding: 1.5rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  overflow-y: auto;
+  max-height: calc(100vh - 250px);
+}
+
+.game-controls {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1rem 2rem;
+  background-color: white;
+  box-shadow: 0 -2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.game-controls button {
+  min-width: 120px;
+}
+
+.placeholder {
+  padding: 3rem;
+  background: white;
+  border-radius: 12px;
+  text-align: center;
+  color: var(--secondary-color);
+  border: 2px dashed var(--border-color);
+}
+
+/* レスポンシブ対応 */
+@media (max-width: 1024px) {
+  .game-content {
+    grid-template-columns: 1fr;
+  }
+
+  .clues-section {
+    max-height: 300px;
+  }
+}
+
+@media (max-width: 768px) {
+  .game-header {
+    padding: 1rem;
+  }
+
+  .game-header h1 {
+    font-size: 1.25rem;
+  }
+
+  .game-content {
+    padding: 1rem;
+    gap: 1rem;
+  }
+
+  .game-controls {
+    padding: 1rem;
+    gap: 0.5rem;
+  }
+
+  .game-controls button {
+    min-width: 80px;
+    font-size: 0.875rem;
+  }
+}

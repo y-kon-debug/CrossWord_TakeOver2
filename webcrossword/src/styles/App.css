@@ -1,0 +1,46 @@
+.app {
+  min-height: 100vh;
+  background-color: var(--background-color);
+}
+
+.page-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+.page-header {
+  margin-bottom: 2rem;
+  text-align: center;
+}
+
+.page-header h1 {
+  color: var(--primary-color);
+  font-size: 2rem;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+
+.page-header p {
+  color: var(--secondary-color);
+  font-size: 1rem;
+}
+
+/* Loading state */
+.loading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 50vh;
+  font-size: 1.2rem;
+  color: var(--secondary-color);
+}
+
+/* Error state */
+.error {
+  background-color: var(--cell-incorrect);
+  padding: 1rem;
+  border-radius: 8px;
+  margin: 1rem 0;
+  color: #c62828;
+}

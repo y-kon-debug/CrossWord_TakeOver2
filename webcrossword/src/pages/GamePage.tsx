@@ -1,0 +1,94 @@
+import { useParams, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useCrosswordStore } from '../store/crosswordStore'
+import { CrosswordGrid } from '../components/CrosswordGrid/CrosswordGrid'
+import { CluePanel } from '../components/CluePanel/CluePanel'
+import { GameControls } from '../components/GameControls/GameControls'
+import { getPuzzleById } from '../data/puzzles'
+import '../styles/GamePage.css'
+
+function GamePage() {
+  const { puzzleId } = useParams<{ puzzleId: string }>()
+  const navigate = useNavigate()
+  const { puzzle, setPuzzle, loadProgress, startTime, mistakes, settings } = useCrosswordStore()
+  const [elapsedTime, setElapsedTime] = useState(0)
+
+  // パズルデータの読み込み
+  useEffect(() => {
+    if (!puzzleId) {
+      navigate('/')
+      return
+    }
+
+    const puzzleData = getPuzzleById(puzzleId)
+
+    if (puzzleData) {
+      setPuzzle(puzzleData)
+      // 保存された進行状況があれば読み込む
+      loadProgress(puzzleId)
+    } else {
+      alert('パズルが見つかりません')
+      navigate('/')
+    }
+  }, [puzzleId, navigate, setPuzzle, loadProgress])
+
+  // タイマー
+  useEffect(() => {
+    if (!startTime || !settings.showTimer) return
+
+    const interval = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - startTime) / 1000)
+      setElapsedTime(elapsed)
+    }, 1000)
+
+    return () => clearInterval(interval)
+  }, [startTime, settings.showTimer])
+
+  const formatTime = (seconds: number): string => {
+    const mins = Math.floor(seconds / 60)
+    const secs = seconds % 60
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+  }
+
+  if (!puzzle) {
+    return (
+      <div className="game-container">
+        <div className="game-header">
+          <button className="back-button" onClick={() => navigate('/')}>
+            ← 戻る
+          </button>
+          <h1>読み込み中...</h1>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="game-container">
+      <div className="game-header">
+        <button onClick={() => navigate('/')} className="back-button">
+          ← 戻る
+        </button>
+        <h1>{puzzle.title}</h1>
+        <div className="game-info">
+          {settings.showTimer && <span>タイマー: {formatTime(elapsedTime)}</span>}
+          {settings.showMistakes && <span>ミス: {mistakes}</span>}
+        </div>
+      </div>
+
+      <div className="game-content">
+        <div className="crossword-section">
+          <CrosswordGrid />
+        </div>
+
+        <div className="clues-section">
+          <CluePanel />
+        </div>
+      </div>
+
+      <GameControls />
+    </div>
+  )
+}
+
+export default GamePage
