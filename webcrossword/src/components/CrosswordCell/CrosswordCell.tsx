@@ -57,12 +57,6 @@ export const CrosswordCell: React.FC<CrosswordCellProps> = ({
   // IME入力開始
   const handleCompositionStart = () => {
     setIsComposing(true)
-    setComposingText('')
-  }
-
-  // IME入力中
-  const handleCompositionUpdate = (e: React.CompositionEvent<HTMLInputElement>) => {
-    setComposingText(e.data)
   }
 
   // IME入力確定
@@ -80,37 +74,17 @@ export const CrosswordCell: React.FC<CrosswordCellProps> = ({
       if (isKatakana(firstChar)) {
         onInput(x, y, firstChar)
       }
-    }
 
-    setComposingText('')
-
-    // 入力欄をクリア
-    if (inputRef.current) {
-      inputRef.current.value = ''
+      // 入力欄をクリア
+      setComposingText(``)
     }
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    // IME入力中は処理しない
+    console.log(`handleChange: ${e.target.value}`)
+    const newValue = e.target.value;
     if (isComposing) {
-      return
-    }
-
-    const value = e.target.value
-
-    if (value) {
-      // ひらがなをカタカナに変換
-      const katakana = hiraganaToKatakana(value)
-
-      // 最初の1文字のみ取得
-      const firstChar = katakana.charAt(0)
-
-      if (isKatakana(firstChar)) {
-        onInput(x, y, firstChar)
-      }
-
-      // 入力欄をクリア
-      e.target.value = ''
+      setComposingText(newValue)
     }
   }
 
@@ -163,13 +137,12 @@ export const CrosswordCell: React.FC<CrosswordCellProps> = ({
         ref={inputRef}
         type="text"
         className="cell-input"
-        value=""
+        value={composingText}
         maxLength={1}
-        onChange={handleChange}
-        onCompositionStart={handleCompositionStart}
-        onCompositionUpdate={handleCompositionUpdate}
-        onCompositionEnd={handleCompositionEnd}
         onKeyDown={handleKeyDown}
+        onChange={handleChange}
+        onCompositionStart={handleCompositionStart}  
+        onCompositionEnd={handleCompositionEnd}
         readOnly={cell.isBlocked}
         aria-label={`セル ${x}, ${y}`}
       />

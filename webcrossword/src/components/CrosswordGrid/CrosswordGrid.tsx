@@ -114,6 +114,7 @@ export const CrosswordGrid: React.FC = () => {
       // 現在のセルに文字がある場合は削除
       if (puzzle.grid[y][x].userInput) {
         clearCell(x, y)
+        moveToPreviousCell(x, y, currentDirection)
       } else {
         // ない場合は前のセルに移動して削除
         moveToPreviousCell(x, y, currentDirection)
