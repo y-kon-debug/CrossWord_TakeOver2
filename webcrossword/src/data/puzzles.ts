@@ -2,52 +2,30 @@ import type { CrosswordPuzzle } from '../types/crossword'
 
 export const samplePuzzles: CrosswordPuzzle[] = [
   {
-    id: 'sample-01',
-    title: 'サンプルパズル1',
+    id: 'test-01',
+    title: 'どうさテスト',
     language: 'ja',
     difficulty: 'easy',
-    size: { width: 5, height: 5 },
+    size: { width: 3, height: 3 },
     grid: [
       // 行0
       [
         { letter: 'サ', isBlocked: false, number: 1 },
         { letter: 'ク', isBlocked: false },
-        { letter: 'ラ', isBlocked: false },
-        { isBlocked: true },
-        { letter: 'ネ', isBlocked: false, number: 2 },
+        { letter: 'ラ', isBlocked: false, number: 2 },
       ],
       // 行1
       [
-        { letter: 'ク', isBlocked: false, number: 3 },
+        { letter: 'ク', isBlocked: false },
         { isBlocked: true },
-        { letter: 'ク', isBlocked: false, number: 4 },
-        { letter: 'ル', isBlocked: false },
-        { letter: 'コ', isBlocked: false },
+        { letter: 'ク', isBlocked: false },
       ],
       // 行2
       [
-        { letter: 'ラ', isBlocked: false },
-        { letter: 'ー', isBlocked: false, number: 5 },
-        { letter: 'メ', isBlocked: false },
-        { letter: 'ン', isBlocked: false },
         { isBlocked: true },
-      ],
-      // 行3
-      [
-        { isBlocked: true },
-        { letter: 'メ', isBlocked: false },
-        { letter: 'ン', isBlocked: false },
-        { isBlocked: true },
-        { letter: 'ン', isBlocked: false, number: 6 },
-      ],
-      // 行4
-      [
-        { letter: 'ホ', isBlocked: false, number: 7 },
-        { letter: 'ン', isBlocked: false },
-        { isBlocked: true },
-        { letter: 'カ', isBlocked: false, number: 8 },
-        { letter: 'イ', isBlocked: false },
-      ],
+        { letter: 'シ', isBlocked: false, number: 4 },
+        { letter: 'ダ', isBlocked: false },
+      ]
     ],
     clues: {
       across: [
@@ -61,33 +39,9 @@ export const samplePuzzles: CrosswordPuzzle[] = [
         },
         {
           number: 4,
-          text: '乗り物。車とも言う',
-          answer: 'クルマ',
+          text: '植物の分類の一つ',
+          answer: 'シダ',
           startPosition: { x: 2, y: 1 },
-          length: 3,
-          direction: 'across',
-        },
-        {
-          number: 5,
-          text: '食べ物。中華料理でよく食べる',
-          answer: 'ラーメン',
-          startPosition: { x: 0, y: 2 },
-          length: 4,
-          direction: 'across',
-        },
-        {
-          number: 7,
-          text: '読むもの。図書館にたくさんある',
-          answer: 'ホン',
-          startPosition: { x: 0, y: 4 },
-          length: 2,
-          direction: 'across',
-        },
-        {
-          number: 8,
-          text: '海の生き物。甲羅がある',
-          answer: 'カイ',
-          startPosition: { x: 3, y: 4 },
           length: 2,
           direction: 'across',
         },
@@ -95,44 +49,20 @@ export const samplePuzzles: CrosswordPuzzle[] = [
       down: [
         {
           number: 1,
-          text: '花や木の咲いている様子',
-          answer: 'サクラ',
+          text: '土地や区画を分けるために置くもの',
+          answer: 'サク',
           startPosition: { x: 0, y: 0 },
-          length: 3,
+          length: 2,
           direction: 'down',
         },
         {
           number: 2,
-          text: '寝るときに使う。猫や犬もよく○○○○',
-          answer: 'ネコ',
-          startPosition: { x: 4, y: 0 },
-          length: 2,
-          direction: 'down',
-        },
-        {
-          number: 3,
-          text: '駅で乗るもの。電車とも言う',
-          answer: 'クルマ',
-          startPosition: { x: 0, y: 1 },
-          length: 2,
-          direction: 'down',
-        },
-        {
-          number: 4,
-          text: '建物。学校や家など',
-          answer: 'クルメン',
-          startPosition: { x: 2, y: 1 },
+          text: '砂漠地帯で見られる生き物',
+          answer: 'ラクダ',
+          startPosition: { x: 2, y: 0 },
           length: 3,
           direction: 'down',
-        },
-        {
-          number: 6,
-          text: '調味料。塩辛い味',
-          answer: 'エン',
-          startPosition: { x: 4, y: 3 },
-          length: 2,
-          direction: 'down',
-        },
+        }
       ],
     },
   },
