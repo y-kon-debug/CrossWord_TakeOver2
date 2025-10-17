@@ -26,6 +26,10 @@ const isKatakana = (str: string): boolean => {
   return /^[ア-ヶー]+$/.test(str)
 }
 
+const isJapaneseKana = (str: string): boolean => {
+  return /^([ア-ヶー]|[ぁ-ゖ])+$/.test(str)
+}
+
 export const CrosswordCell: React.FC<CrosswordCellProps> = ({
   cell,
   x,
@@ -83,8 +87,23 @@ export const CrosswordCell: React.FC<CrosswordCellProps> = ({
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     console.log(`handleChange: ${e.target.value}`)
     const newValue = e.target.value;
+
     if (isComposing) {
-      setComposingText(newValue)
+      // 入力中の文章の1文字目が日本語のかな/カナであれば
+      // 即座にマスを埋めて次のマスに移動する
+      const firstChar = newValue.charAt(0)
+      if (isJapaneseKana(firstChar)) {
+        console.log("First char is japanese kana!")
+        const katakanaChar = hiraganaToKatakana(firstChar)
+        if (isKatakana(katakanaChar)) {
+          onInput(x, y, katakanaChar)
+          setIsComposing(false)
+          setComposingText(``)
+        }
+      }
+      else {
+        setComposingText(newValue)
+      }
     }
   }
 
@@ -142,6 +161,7 @@ export const CrosswordCell: React.FC<CrosswordCellProps> = ({
         onKeyDown={handleKeyDown}
         onChange={handleChange}
         onCompositionStart={handleCompositionStart}  
+        // onCompositionUpdate={handleCompositionUpdate}
         onCompositionEnd={handleCompositionEnd}
         readOnly={cell.isBlocked}
         aria-label={`セル ${x}, ${y}`}
