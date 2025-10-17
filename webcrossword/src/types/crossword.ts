@@ -39,7 +39,6 @@ export interface CrosswordPuzzle {
     down: Clue[];
   };
   language: 'ja'; // 日本語固定
-  difficulty?: 'easy' | 'medium' | 'hard';
   author?: string;
   createdAt?: string;
 }
@@ -88,7 +87,6 @@ export interface UserSettings {
 export interface PuzzleListItem {
   id: string;
   title: string;
-  difficulty: 'easy' | 'medium' | 'hard';
   size: { width: number; height: number };
   isCompleted: boolean;
   progress?: number; // 0-100

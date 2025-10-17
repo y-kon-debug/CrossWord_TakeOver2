@@ -155,7 +155,6 @@ interface CrosswordPuzzle {
     down: Clue[];
   };
   language: 'ja';
-  difficulty?: 'easy' | 'medium' | 'hard';
 }
 ```
 
@@ -187,11 +186,3 @@ interface Clue {
   direction: 'across' | 'down';
 }
 ```
-
-## ライセンス
-
-MIT
-
-## 開発者
-
-k-yamazaki
