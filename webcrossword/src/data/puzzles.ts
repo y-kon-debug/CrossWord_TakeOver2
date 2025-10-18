@@ -58,6 +58,11 @@ export const samplePuzzles: CrosswordPuzzle[] = [
           startPosition: { x: 0, y: 0 },
           length: 2,
           direction: 'down',
+          additionalHint: {
+            type: 'video',
+            content: 'https://storage.googleapis.com/post_yourein_net/media/afc7a88a-589d-4455-a8d8-8203eba89458.mp4',
+            title: 'テスト用動画',
+          }
         },
         {
           number: 2,
