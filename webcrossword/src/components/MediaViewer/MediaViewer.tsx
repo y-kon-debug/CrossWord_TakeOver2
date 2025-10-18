@@ -100,11 +100,6 @@ export const MediaViewer: React.FC<MediaViewerProps> = ({
   return (
     <div className={`media-viewer ${className}`}>
       {renderContent()}
-      {additionalHint.description && !hasError && (
-        <div className="media-description">
-          <p>{additionalHint.description}</p>
-        </div>
-      )}
     </div>
   );
 };
