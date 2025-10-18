@@ -1,0 +1,253 @@
+.additional-hint-dialog-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.additional-hint-dialog {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+  max-width: 90vw;
+  max-height: 90vh;
+  width: 100%;
+  max-width: 600px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  animation: dialogSlideIn 0.2s ease-out;
+}
+
+@keyframes dialogSlideIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* ダイアログヘッダー */
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.dialog-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: #333;
+  flex: 1;
+}
+
+.close-button {
+  background: none;
+  border: none;
+  font-size: 20px;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #666;
+  transition: all 0.2s ease;
+  margin-left: 16px;
+}
+
+.close-button:hover {
+  background-color: #f5f5f5;
+  color: #333;
+}
+
+.close-button:focus {
+  outline: 2px solid #2196f3;
+  outline-offset: 2px;
+}
+
+/* ダイアログコンテンツ */
+.dialog-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+}
+
+.original-clue {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+  padding: 12px;
+  background-color: #f8f9fa;
+  border-radius: 8px;
+  border-left: 4px solid #6c757d;
+}
+
+.original-clue-label {
+  font-weight: 600;
+  color: #495057;
+  font-size: 14px;
+}
+
+.original-clue-text {
+  color: #212529;
+  font-size: 14px;
+  flex: 1;
+}
+
+.additional-hint-content {
+  margin-top: 8px;
+}
+
+/* ダイアログフッター */
+.dialog-footer {
+  padding: 16px 24px;
+  border-top: 1px solid #e0e0e0;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.close-footer-button {
+  background-color: #2196f3;
+  color: white;
+  border: none;
+  padding: 10px 24px;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  font-family: inherit;
+}
+
+.close-footer-button:hover {
+  background-color: #1976d2;
+}
+
+.close-footer-button:focus {
+  outline: 2px solid #64b5f6;
+  outline-offset: 2px;
+}
+
+/* ダークテーマ対応 */
+@media (prefers-color-scheme: dark) {
+  .additional-hint-dialog {
+    background: #2d2d2d;
+    color: #e0e0e0;
+  }
+
+  .dialog-header {
+    border-bottom-color: #555;
+  }
+
+  .dialog-title {
+    color: #e0e0e0;
+  }
+
+  .close-button {
+    color: #bbb;
+  }
+
+  .close-button:hover {
+    background-color: #404040;
+    color: #e0e0e0;
+  }
+
+  .original-clue {
+    background-color: #3d3d3d;
+    border-left-color: #888;
+  }
+
+  .original-clue-label {
+    color: #bbb;
+  }
+
+  .original-clue-text {
+    color: #e0e0e0;
+  }
+
+  .dialog-footer {
+    border-top-color: #555;
+  }
+
+  .close-footer-button {
+    background-color: #1976d2;
+  }
+
+  .close-footer-button:hover {
+    background-color: #1565c0;
+  }
+}
+
+/* レスポンシブ対応 */
+@media (max-width: 768px) {
+  .additional-hint-dialog-backdrop {
+    padding: 10px;
+  }
+
+  .additional-hint-dialog {
+    max-height: 95vh;
+    border-radius: 8px;
+  }
+
+  .dialog-header {
+    padding: 16px 20px 12px;
+  }
+
+  .dialog-title {
+    font-size: 18px;
+  }
+
+  .close-button {
+    width: 32px;
+    height: 32px;
+    font-size: 18px;
+    margin-left: 12px;
+  }
+
+  .dialog-content {
+    padding: 16px 20px;
+  }
+
+  .original-clue {
+    padding: 10px;
+    margin-bottom: 16px;
+  }
+
+  .dialog-footer {
+    padding: 12px 20px;
+  }
+
+  .close-footer-button {
+    padding: 12px 20px;
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .additional-hint-dialog-backdrop {
+    padding: 8px;
+  }
+
+  .original-clue {
+    flex-direction: column;
+    gap: 4px;
+  }
+}

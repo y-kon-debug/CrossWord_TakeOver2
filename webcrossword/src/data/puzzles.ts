@@ -5,7 +5,6 @@ export const samplePuzzles: CrosswordPuzzle[] = [
     id: 'test-01',
     title: 'どうさテスト',
     language: 'ja',
-    difficulty: 'easy',
     size: { width: 3, height: 3 },
     grid: [
       // 行0
@@ -36,6 +35,11 @@ export const samplePuzzles: CrosswordPuzzle[] = [
           startPosition: { x: 0, y: 0 },
           length: 3,
           direction: 'across',
+          additionalHint: {
+            type: 'text',
+            content: '日本の国花として親しまれており、春になると薄いピンク色の美しい花を咲かせます。お花見の季節には多くの人が桜の下で宴会を楽しみます。',
+            title: '桜についての詳細情報',
+          },
         },
         {
           number: 4,
@@ -62,6 +66,12 @@ export const samplePuzzles: CrosswordPuzzle[] = [
           startPosition: { x: 2, y: 0 },
           length: 3,
           direction: 'down',
+          additionalHint: {
+            type: 'image',
+            content: 'https://firebasestorage.googleapis.com/v0/b/kdatabase-1088a.appspot.com/o/waifulabs03.png?alt=media',
+            title: 'ラクダの写真',
+            description: 'ラクダは砂漠の厳しい環境に適応した動物です。こぶには脂肪が蓄えられており、水分がない時のエネルギー源となります。',
+          },
         }
       ],
     },
@@ -70,7 +80,6 @@ export const samplePuzzles: CrosswordPuzzle[] = [
     id: 'sample-02',
     title: 'サンプルパズル2',
     language: 'ja',
-    difficulty: 'medium',
     size: { width: 7, height: 7 },
     grid: [
       // 行0
@@ -153,6 +162,12 @@ export const samplePuzzles: CrosswordPuzzle[] = [
           startPosition: { x: 0, y: 0 },
           length: 6,
           direction: 'across',
+          additionalHint: {
+            type: 'video',
+            content: 'https://example.com/videos/computer-history.mp4',
+            title: 'コンピュータの歴史',
+            description: 'コンピュータの発展の歴史を紹介する動画です。初期の真空管式から現代のスマートフォンまでの進歩をわかりやすく解説しています。',
+          },
         },
         {
           number: 3,
@@ -193,6 +208,11 @@ export const samplePuzzles: CrosswordPuzzle[] = [
           startPosition: { x: 4, y: 4 },
           length: 3,
           direction: 'across',
+          additionalHint: {
+            type: 'text',
+            content: '1970年代から始まったビデオゲームは、今や世界最大のエンターテインメント産業の一つです。RPG、アクション、パズルなど様々なジャンルがあります。eスポーツとしても盛り上がりを見せています。',
+            title: 'ビデオゲームの世界',
+          },
         },
         {
           number: 10,

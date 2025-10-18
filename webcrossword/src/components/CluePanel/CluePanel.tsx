@@ -1,13 +1,17 @@
 import React, { useCallback, useEffect, useRef } from 'react'
 import { useCrosswordStore } from '../../store/crosswordStore'
 import type { Clue } from '../../types/crossword'
+import { ClueItem } from '../ClueItem'
+import { AdditionalHintDialog } from '../AdditionalHintDialog'
+import { useAdditionalHint } from '../../hooks/useAdditionalHint'
 import './CluePanel.css'
 
 export const CluePanel: React.FC = () => {
   const { puzzle, currentCell, currentDirection, selectedClue, setSelectedClue, setCurrentCell } =
     useCrosswordStore()
 
-  const selectedClueRef = useRef<HTMLLIElement>(null)
+  const selectedClueRef = useRef<HTMLDivElement>(null)
+  const { selectedClue: hintClue, isDialogOpen, openHintDialog, closeHintDialog } = useAdditionalHint()
 
   // 現在選択中のセルに該当するヒントを自動選択
   useEffect(() => {
@@ -64,23 +68,25 @@ export const CluePanel: React.FC = () => {
     return (
       <div className="clue-section">
         <h3 className="clue-section-title">{title}</h3>
-        <ul className="clue-list">
+        <div className="clue-list">
           {clues.map((clue) => {
             const isSelected = selectedClue?.number === clue.number && selectedClue?.direction === direction
 
             return (
-              <li
+              <div
                 key={`${direction}-${clue.number}`}
                 ref={isSelected ? selectedClueRef : null}
-                className={`clue-item ${isSelected ? 'selected' : ''}`}
-                onClick={() => handleClueClick(clue)}
               >
-                <span className="clue-number">{clue.number}</span>
-                <span className="clue-text">{clue.text}</span>
-              </li>
+                <ClueItem
+                  clue={clue}
+                  isSelected={isSelected}
+                  onClick={handleClueClick}
+                  onAdditionalHintClick={openHintDialog}
+                />
+              </div>
             )
           })}
-        </ul>
+        </div>
       </div>
     )
   }
@@ -98,6 +104,12 @@ export const CluePanel: React.FC = () => {
 
       {renderClueList(puzzle.clues.across, 'across')}
       {renderClueList(puzzle.clues.down, 'down')}
+
+      <AdditionalHintDialog
+        clue={hintClue}
+        isOpen={isDialogOpen}
+        onClose={closeHintDialog}
+      />
     </div>
   )
 }

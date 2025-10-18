@@ -55,46 +55,11 @@
 }
 
 .clue-list {
-  list-style: none;
   padding: 0;
   margin: 0;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-}
-
-.clue-item {
-  display: flex;
-  gap: 0.75rem;
-  padding: 0.75rem;
-  background-color: #fafafa;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.2s;
-  border: 2px solid transparent;
-}
-
-.clue-item:hover {
-  background-color: var(--cell-highlight);
-}
-
-.clue-item.selected {
-  background-color: var(--cell-active);
-  border-color: var(--primary-color);
-  font-weight: 500;
-}
-
-.clue-number {
-  flex-shrink: 0;
-  font-weight: 700;
-  color: var(--primary-color);
-  min-width: 1.5rem;
-}
-
-.clue-text {
-  flex: 1;
-  color: var(--text-color);
-  line-height: 1.5;
 }
 
 .clue-panel-placeholder {
@@ -116,9 +81,6 @@
     gap: 0.5rem;
   }
 
-  .clue-item {
-    padding: 0.5rem;
-  }
 }
 
 @media (max-width: 768px) {
@@ -130,12 +92,4 @@
     font-size: 0.875rem;
   }
 
-  .clue-item {
-    font-size: 0.875rem;
-    padding: 0.625rem;
-  }
-
-  .clue-number {
-    min-width: 1.25rem;
-  }
 }

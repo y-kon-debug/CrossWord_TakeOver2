@@ -18,6 +18,14 @@ export interface Cell {
 // 方向
 export type Direction = 'across' | 'down';
 
+// 追加ヒント情報
+export interface AdditionalHint {
+  type: 'text' | 'image' | 'video';
+  content: string; // テキスト内容またはメディアファイルのURL
+  title?: string; // ダイアログのタイトル（オプション）
+  description?: string; // メディアの説明文（オプション）
+}
+
 // ヒント（手がかり）
 export interface Clue {
   number: number;
@@ -26,6 +34,8 @@ export interface Clue {
   startPosition: { x: number; y: number };
   length: number; // 文字数
   direction: Direction;
+  // 追加ヒント機能
+  additionalHint?: AdditionalHint;
 }
 
 // クロスワードパズル全体のデータ

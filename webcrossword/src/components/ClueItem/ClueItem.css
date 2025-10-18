@@ -1,0 +1,113 @@
+.clue-item {
+  display: flex;
+  padding: 8px 12px;
+  margin: 2px 0;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  font-family: 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+}
+
+.clue-item:hover {
+  background-color: #f0f0f0;
+}
+
+.clue-item.selected {
+  background-color: #e3f2fd;
+  border: 1px solid #2196f3;
+}
+
+.clue-content {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+}
+
+.clue-number {
+  font-weight: bold;
+  color: #333;
+  min-width: 24px;
+  text-align: center;
+}
+
+.clue-text {
+  flex: 1;
+  color: #555;
+  line-height: 1.4;
+}
+
+.additional-hint-button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+  padding: 4px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  transition: background-color 0.2s ease, transform 0.1s ease;
+  flex-shrink: 0;
+}
+
+.additional-hint-button:hover {
+  background-color: #fff3e0;
+  transform: scale(1.1);
+}
+
+.additional-hint-button:active {
+  transform: scale(0.95);
+}
+
+.additional-hint-button:focus {
+  outline: 2px solid #ff9800;
+  outline-offset: 2px;
+}
+
+/* ダークテーマ対応 */
+@media (prefers-color-scheme: dark) {
+  .clue-item {
+    color: #e0e0e0;
+  }
+
+  .clue-item:hover {
+    background-color: #333;
+  }
+
+  .clue-item.selected {
+    background-color: #1a237e;
+    border-color: #3f51b5;
+  }
+
+  .clue-number {
+    color: #e0e0e0;
+  }
+
+  .clue-text {
+    color: #bbb;
+  }
+
+  .additional-hint-button:hover {
+    background-color: #444;
+  }
+}
+
+/* レスポンシブ対応 */
+@media (max-width: 768px) {
+  .clue-item {
+    padding: 10px 8px;
+  }
+
+  .clue-content {
+    gap: 6px;
+  }
+
+  .additional-hint-button {
+    width: 32px;
+    height: 32px;
+    font-size: 18px;
+  }
+}
