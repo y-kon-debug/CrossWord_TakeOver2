@@ -68,6 +68,11 @@ Webブラウザ上で動作する**日本語（カタカナ）クロスワード
    - ヒント表示UI
    - 選択された単語のハイライト
    - ヒントと単語の対応付け
+   - **追加ヒント機能**
+     - 各ヒント文に「追加ヒントを見る」ボタンを配置
+     - ボタンクリックでモーダルダイアログを表示
+     - 追加ヒントのマルチメディア対応（テキスト・画像・動画）
+     - ダイアログの適切なレスポンシブ対応
 
 8. **日本語回答チェック機能**
    - カタカナ文字での入力内容検証
@@ -153,6 +158,15 @@ interface Clue {
   answer: string; // カタカナ答え (例: "アプリケーション")
   startPosition: { x: number; y: number };
   length: number; // 文字数
+  // 追加ヒント機能
+  additionalHint?: AdditionalHint;
+}
+
+interface AdditionalHint {
+  type: 'text' | 'image' | 'video';
+  content: string; // テキスト内容またはメディアファイルのURL
+  title?: string; // ダイアログのタイトル（オプション）
+  description?: string; // メディアの説明文（オプション）
 }
 
 // 日本語入力状態管理
@@ -173,6 +187,9 @@ interface InputState {
 - `CrosswordGrid`: グリッド全体
 - `CrosswordCell`: 個別セル
 - `CluePanel`: ヒント表示パネル
+- `ClueItem`: 個別ヒント項目（追加ヒントボタン含む）
+- `AdditionalHintDialog`: 追加ヒント表示モーダル
+- `MediaViewer`: 画像・動画表示コンポーネント
 - `GameControls`: ゲーム操作ボタン
 
 **Custom Hooks:**
@@ -182,6 +199,7 @@ interface InputState {
 - `useKanaConverter`: **ひらがな→カタカナ変換**
 - `useKeyboardInput`: キーボード制御
 - `usePuzzleData`: パズルデータ管理
+- `useAdditionalHint`: **追加ヒント機能の状態管理**
 
 ### 日本語入力の技術的考慮事項
 
@@ -223,6 +241,26 @@ const hiraganaToKatakana = (str: string) => {
 - **React Router v6**
 - モダンブラウザ (Chrome, Firefox, Safari, Edge)
 
+## 追加ヒント機能の技術的詳細
+
+### 機能概要
+各ヒント文に対して、追加の詳細情報を提供する機能。テキスト、画像、動画の3つの形式に対応。
+
+### UI/UX設計
+1. **ボタン配置**: 各ヒント文の右端に「💡」または「？」アイコンのボタン
+2. **ダイアログ表示**: クリック時にモーダルダイアログを表示
+3. **レスポンシブ対応**: モバイル・タブレット・デスクトップに対応
+
+### データ構造の拡張
+- `Clue` インターフェースに `additionalHint?` プロパティを追加
+- `AdditionalHint` インターフェースで追加ヒントデータを定義
+- JSON データファイルでの追加ヒント情報の管理
+
+### 実装上の考慮事項
+1. **メディア読み込み**: 画像・動画の遅延読み込み（Lazy Loading）
+2. **エラーハンドリング**: メディアファイルの読み込み失敗時の処理
+3. **パフォーマンス**: 大きなメディアファイルの最適化
+
 ## プロジェクト構造
 ```
 src/
@@ -230,6 +268,9 @@ src/
 │   ├── CrosswordGrid/
 │   ├── CrosswordCell/
 │   ├── CluePanel/
+│   ├── ClueItem/
+│   ├── AdditionalHintDialog/
+│   ├── MediaViewer/
 │   └── GameControls/
 ├── pages/              # ページコンポーネント
 │   ├── HomePage.tsx
