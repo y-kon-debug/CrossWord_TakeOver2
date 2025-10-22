@@ -20,7 +20,7 @@ export type Direction = 'across' | 'down';
 
 // 追加ヒント情報
 export interface AdditionalHint {
-  type: 'text' | 'image' | 'video';
+  type: 'text' | 'image' | 'video' | 'audio';
   content: string; // テキスト内容またはメディアファイルのURL
   title?: string; // ダイアログのタイトル（オプション）
   description?: string; // メディアの説明文（オプション）

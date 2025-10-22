@@ -88,6 +88,32 @@ export const MediaViewer: React.FC<MediaViewerProps> = ({
           </>
         );
 
+      case 'audio':
+        return (
+          <>
+            {isLoading && (
+              <div className="loading-placeholder">
+                <div className="loading-spinner" />
+                <p>音声を読み込み中...</p>
+              </div>
+            )}
+            <audio
+              src={additionalHint.content}
+              controls
+              preload="metadata"
+              onLoadStart={handleLoad}
+              onError={handleError}
+              style={{ display: isLoading ? 'none' : 'block' }}
+            >
+              <p>
+                お使いのブラウザはこの音声の再生に対応していません。
+                <a href={additionalHint.content} target="_blank" rel="noopener noreferrer">
+                  こちらから直接音声を開いてください。
+                </a>
+              </p>
+            </audio>
+          </>
+        );
       default:
         return (
           <div className="media-error">

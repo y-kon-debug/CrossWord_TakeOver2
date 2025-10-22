@@ -48,6 +48,12 @@ export const samplePuzzles: CrosswordPuzzle[] = [
           startPosition: { x: 2, y: 1 },
           length: 2,
           direction: 'across',
+          additionalHint: {
+            type: 'audio',
+            content: 'https://storage.googleapis.com/post_yourein_net/media/482ef972-7f9c-4a79-81a3-6cfc0372c428.mp3',
+            title: '音声です',
+            description: '注釈です'.repeat(20),
+          }
         },
       ],
       down: [
