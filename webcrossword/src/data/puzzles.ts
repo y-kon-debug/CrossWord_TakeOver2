@@ -37,8 +37,8 @@ export const samplePuzzles: CrosswordPuzzle[] = [
           direction: 'across',
           additionalHint: {
             type: 'text',
-            content: '日本の国花として親しまれており、春になると薄いピンク色の美しい花を咲かせます。お花見の季節には多くの人が桜の下で宴会を楽しみます。',
-            title: '桜についての詳細情報',
+            content: 'テキストです'.repeat(20),
+            title: 'テキストのみ',
           },
         },
         {
@@ -61,7 +61,8 @@ export const samplePuzzles: CrosswordPuzzle[] = [
           additionalHint: {
             type: 'video',
             content: 'https://storage.googleapis.com/post_yourein_net/media/afc7a88a-589d-4455-a8d8-8203eba89458.mp4',
-            title: 'テスト用動画',
+            title: '動画',
+            description: '動画の注釈です'.repeat(20),
           }
         },
         {
@@ -74,8 +75,8 @@ export const samplePuzzles: CrosswordPuzzle[] = [
           additionalHint: {
             type: 'image',
             content: 'https://firebasestorage.googleapis.com/v0/b/kdatabase-1088a.appspot.com/o/waifulabs03.png?alt=media',
-            title: 'ラクダの写真',
-            description: 'ラクダは砂漠の厳しい環境に適応した動物です。こぶには脂肪が蓄えられており、水分がない時のエネルギー源となります。',
+            title: '写真',
+            description: '写真の注釈です'.repeat(20),
           },
         }
       ],
