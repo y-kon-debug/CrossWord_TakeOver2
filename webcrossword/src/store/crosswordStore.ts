@@ -39,7 +39,7 @@ interface CrosswordStore {
   updateCell: (x: number, y: number, letter: string) => void;
   clearCell: (x: number, y: number) => void;
   setInputState: (state: Partial<InputState>) => void;
-  checkCompletion: () => void;
+  checkCompletion: () => boolean;
   saveProgress: () => void;
   loadProgress: (puzzleId: string) => void;
   resetGame: () => void;
@@ -161,7 +161,7 @@ export const useCrosswordStore = create<CrosswordStore>()(
       // 完成判定
       checkCompletion: () => {
         const { puzzle } = get()
-        if (!puzzle) return
+        if (!puzzle) return false
 
         let isComplete = true
         let mistakeCount = 0
@@ -179,14 +179,14 @@ export const useCrosswordStore = create<CrosswordStore>()(
           })
         })
 
-        if (isComplete) {
-          set({
-            isCompleted: true,
-            endTime: Date.now(),
-          })
-        }
+        // 完成状態を常に更新する
+        set({
+          isCompleted: isComplete,
+          endTime: isComplete ? Date.now() : null,
+          mistakes: mistakeCount,
+        })
 
-        set({ mistakes: mistakeCount })
+        return isComplete
       },
 
       // 進行状況を保存

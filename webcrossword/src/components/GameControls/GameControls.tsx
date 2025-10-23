@@ -8,12 +8,12 @@ export const GameControls: React.FC = () => {
   const { puzzle, isCompleted, resetGame, checkCompletion, saveProgress } = useCrosswordStore()
 
   const handleCheck = useCallback(() => {
-    checkCompletion()
+    const isComplete = checkCompletion()
 
-    if (!isCompleted) {
+    if (!isComplete) {
       alert('まだ完成していません。もう一度確認してください。')
     }
-  }, [checkCompletion, isCompleted])
+  }, [checkCompletion])
 
   const handleReset = useCallback(() => {
     const confirmed = window.confirm('パズルをリセットしますか？入力内容はすべて削除されます。')
