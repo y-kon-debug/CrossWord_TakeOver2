@@ -16,21 +16,21 @@
 \etitle{On-Demand Crossword Puzzle Generation with Various Information Resources}
 \eauthor{KUGA Yamazaki}
 \abstract{
-	本研究ではテキストデータに限らない,画像や音声などの多様な情報資源からクロスワードパズルをオンデマンドで生成する手法を提案する.
+	本研究ではテキストデータに限らない,画像や音声などの多様でマルチモーダルな情報資源からクロスワードパズルをオンデマンドで生成する手法を提案する.
 	クロスワードパズルは,単なる娯楽のためではなく,語彙の学習や振り返りのために利用されることがある.
 	本研究の手法は利用者が用意する情報資源に合わせたクロスワードパズルの作成を行うことから,利用者の語彙学習や振り返り,さらには自発的な学びを助けるものになりうると考えられる.
 	現在は利用者がWebブラウザから利用できるクロスワードパズルシステムの開発が進んでいる.
 	並行して利用者からの要求によって自動生成されたクロスワードパズルを配信するためのシステムの開発が進んでおり,今後はこれらのシステムを用いた際の学習への効果の分析や,より多様な情報資源からクロスワードパズルの生成を行うことができるようにシステムの改良を行なっていく予定である.
 }
-\keywords{クロスワードパズル, 自動生成, マルチモーダルデータ}
+\keywords{クロスワードパズル, 自動生成, マルチモーダル}
 \eabstract{
-	In this study, we propose the method for generating crossword puzzles on-demand with various information resources such as text data, image data, sound data, and so on.
+	In this study, we propose the method for generating crossword puzzles on-demand with various and multimodal information resources such as text data, image data, sound data, and so on.
 	Crossword puzzles are sometimes used as a method for vocabulary learning or review.
 	The crossword puzzles generated using our proposed method are highly personalized based on the information resources provided by the user, and therefore, we believe that the method we propose can be useful for learning and review, and even promoting their self-directed learnings.
 	We are now developing Web-based crossword puzzle playing environment and crossword puzzle generation and distribution system.
 	In future research, we plan to support a wider variety of information resources and verify the learning effectiveness of the system through experiments.
 }
-\ekeywords{Crossword Puzzles, Automatic Generation, Multimodal Data}
+\ekeywords{Crossword Puzzles, Automatic Generation, Multimodal}
 \begin{document}
 \maketitle
 %\vspace*{-.5cm}
@@ -39,15 +39,17 @@
 
 % 句読点は「，」，「．」とする．「,」，「.」は使用しない．アブストラクトなど英文表記の部分については，スペルチェックプログラムによるチェックをする．
 
-\section{研究目的}
+\section{背景・研究目的}
 
 本研究では,利用者が提供する多様な情報資源を用い,その情報資源の内容に合わせてオンデマンドに生成されるクロスワードパズルをプレイすることが可能なシステムを提案することを目指す.
 本研究における多様な情報資源とは,音声や画像など,テキストデータに限らないマルチモーダルな情報資源のことを言う.
 
-一般的に雑誌やWebニュースサイトなどに掲載されるクロスワードパズルは使われる単語に深いコンテキストは存在せず,膨大な語彙の中から盤面の制限を充足するように選ばれていることが多い.
-そこで,本研究で提案するシステムは,利用者からシステムに提供される情報資源をもとにオンデマンドでクロスワードパズルを生成することで,利用者に馴染みある単語で構成されるクロスワードパズルを提供することを目指す.
+クロスワードパズルは一般的に娯楽のための言語パズルとして扱われる。しかし、クロスワードパズルに採用する単語を専門用語などに限るなどの工夫により、クロスワードパズルを学習用のコンテンツとして利用する事例も存在する。
+クロスワードパズルに採用する単語について, 一般的に娯楽のために雑誌などに掲載されるクロスワードパズルでは, それらの単語に深いコンテキストは存在せず,膨大な語彙の中から盤面の制限を充足するように選ばれていることが多い.
+そこで,本研究で提案するシステムは,利用者からシステムに提供される情報資源をもとにオンデマンドでクロスワードパズルを生成することで,利用者に強くパーソナライズされた単語で構成されるクロスワードパズルを提供することを目指す.
 
-本研究で提案するシステムで生成されるクロスワードパズルは,利用者自身がクロスワードパズルの元となる情報資源を選択できるという性質から,利用者の語彙学習や,学習の振り返りなどの手法としての適応が容易であり,利用者の自発的学習を促進する効果が期待される.
+本研究で提案するシステムで生成されるクロスワードパズルは,利用者自身がクロスワードパズルの元となる情報資源を選択できるという性質から,利用者の学習用途への転用が容易であり,利用者の語彙学習への利用や,学習の振り返りへの利用,またそれらの学習を通した利用者の自発的学習を促進する効果が期待される.
+さらには、元となる情報資源に利用者のライフログデータを採用することにより、利用者が生活の中で触れてきた言語空間をインタラクティブに可視化する手段としての利用にも期待できる。
 
 \section{関連研究}
 
@@ -65,12 +67,14 @@ Saxenaら\cite{saxena}は医学用語の学習にクロスワードパズルを�
 
 \section{提案する手法}
 
+本研究では図1に示すようなシステムを提案する.
+
+\vspace{5mm}
+
 \includegraphics[width=75mm]{./figures/userflow3.png}
 \begin{center}図1 システムの流れ \end{center}
 
 \vspace{5mm}
-
-本研究では図1に示すようなシステムを提案する.
 
 まず,利用者はクロスワードパズルの生成に使うための情報資源を選択またはシステムに入力する.
 この時システムは利用者からテキストデータに限らず,画像,音声,動画ファイルなど,多様な形式のファイルを入力として受け付ける.
@@ -124,9 +128,9 @@ Saxenaら\cite{saxena}は医学用語の学習にクロスワードパズルを�
 現在は通常のテキストファイルとpdfファイルからの単語抽出に対応しており,実際に抽出した単語を利用してクロスワードパズルの盤面を生成することが可能である.
 
 単語の抽出には形態素解析エンジンであるMeCabと単語辞書のmecab-ipadic-NEologdを利用している.
-mecab-ipadic-NEologdはすでに2020年ごろで更新が止まった辞書データであり,近年の単語については正常に形態素解析が行えない可能性がある.
+mecab-ipadic-NEologdはすでに2020年で単語の追加が行われなくなった辞書データであり,近年の単語,特に固有名詞については正常に形態素解析が行えない可能性がある.
 しかし,インターネット上で配布されている他の辞書データはmecab-ipdadic-NEologdよりも数年から10年程度古いコーパスをもとにしたものが多い.
-したがって,更新が止まっているとはいえ,他の辞書データよりは正しく形態素解析が行える単語が多いと考えられるため,現在はmecab-ipadic-NEologdを利用している.
+したがって,近年に単語の追加が行われていないといえども,他の辞書データよりは正しく形態素解析が行える単語が多いと考えられる.このような理由により, 現在は文章の形態素解析にmecab-ipadic-NEologdを利用している.
 
 \section{今後の展望}
 
