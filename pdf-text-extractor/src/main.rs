@@ -1,6 +1,7 @@
 use clap::Parser;
 use anyhow::Result;
-use std::path::PathBuf;
+use vibrato::Dictionary;
+use std::{fs::File, path::PathBuf};
 
 mod extractor;
 mod formatter;
@@ -18,8 +19,8 @@ struct Cli {
     #[arg(long, help = "Extract full text instead of nouns only")]
     full_text: bool,
 
-    #[arg(short, long, help = "Path to dictionary file", default_value = "./dict/unidic-cwj-3_1_1/system.dic")]
-    dict: PathBuf,
+    // #[arg(short, long, help = "Path to dictionary file", default_value = "./dict/unidic-cwj-3_1_1/system.dic")]
+    // dict: PathBuf,
 }
 
 fn main() -> Result<()> {
@@ -39,9 +40,6 @@ fn main() -> Result<()> {
         }
     };
 
-    println!("Extracting text from: {}", cli.input.display());
-    println!("Output file: {}", output_path.display());
-
     // Extract text from PDF
     let extracted_text = extractor::extract_pdf_text(&cli.input)?;
 
@@ -49,10 +47,20 @@ fn main() -> Result<()> {
         // Format the text normally
         formatter::format_text(&extracted_text)
     } else {
-        println!("Performing morphological analysis to extract nouns...");
+        // println!("Loading dictionary...");
+        // let base_path = "./dict/unidic-cwj-202302_full/";
+        // let dict = vibrato::SystemDictionaryBuilder::from_readers(
+        //     File::open(base_path.to_string() + "lex.csv")?,
+        //     File::open(base_path.to_string() + "matrix.def")?,
+        //     File::open(base_path.to_string() + "char.def")?,
+        //     File::open(base_path.to_string() + "unk.def")?
+        // )?;
 
-        // Create morphological analyzer
-        let analyzer = morphological_analyzer::MorphologicalAnalyzer::new(&cli.dict)?;
+        let file = File::open("./dict/unidic-cwj-3_1_1/system.dic.zst")?;
+        let reader = zstd::Decoder::new(file)?;
+        let dict = Dictionary::read(reader)?;
+
+        let analyzer = morphological_analyzer::MorphologicalAnalyzer::new(dict);
 
         // Format the text first for better analysis
         let formatted_text = formatter::format_text(&extracted_text);
@@ -60,7 +68,7 @@ fn main() -> Result<()> {
         // Extract nouns
         let nouns = analyzer.extract_nouns(&formatted_text)?;
 
-        println!("Found {} unique nouns", nouns.len());
+        // println!("Found {} unique nouns", nouns.len());
 
         // Join nouns with newlines
         nouns.join("\n")
@@ -69,7 +77,8 @@ fn main() -> Result<()> {
     // Write to output file
     std::fs::write(&output_path, final_text)?;
 
-    println!("Text extraction completed successfully!");
+    // println!("Text extraction completed successfully!");
+    
 
     Ok(())
 }

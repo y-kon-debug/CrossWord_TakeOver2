@@ -1,27 +1,91 @@
-use anyhow::{Context, Result};
+use anyhow::Result;
 use vibrato::{Dictionary, Tokenizer};
-use std::path::Path;
-use std::fs::File;
-use std::io::BufReader;
 use std::collections::HashMap;
+
+#[derive(Debug)]
+#[allow(dead_code)]
+pub struct WordFeature {
+    pub pos1: Option<String>,
+    pub pos2: Option<String>,
+    pub pos3: Option<String>,
+    pub pos4: Option<String>,
+    pub c_type: Option<String>,
+    pub c_form: Option<String>,
+    pub l_form: Option<String>,
+    pub lemma: Option<String>,
+    pub orth_token: Option<String>,
+    pub orth_base: Option<String>,
+    pub pron_token: Option<String>,
+    pub pron_base: Option<String>,
+    pub kana_token: Option<String>,
+    pub kana_base: Option<String>,
+    pub w_type: Option<String>,
+    pub l_type: Option<String>,
+    pub form: Option<String>,
+    pub form_base: Option<String>,
+    pub i_type: Option<String>,
+    pub i_form: Option<String>,
+    pub i_con_type: Option<String>,
+    pub f_type: Option<String>,
+    pub f_form: Option<String>,
+    pub f_con_type: Option<String>,
+    pub lid: Option<String>,
+    pub lemma_id: Option<String>
+}
+
+impl WordFeature {
+    pub fn new(features: Vec<String>) -> Self {
+        /*
+         思いっきり解析がバグってる。が、形態素解析で利用したい部分は問題なく利用できるので無視できる。
+         具体的には、アクセントの出力結果周辺を正しくパースできていない
+         */
+        Self {
+            pos1: unwrap_feature(features.get(0)),
+            pos2: unwrap_feature(features.get(1)),
+            pos3: unwrap_feature(features.get(2)),
+            pos4: unwrap_feature(features.get(3)),
+            c_type: unwrap_feature(features.get(4)),
+            c_form: unwrap_feature(features.get(5)),
+            l_form: unwrap_feature(features.get(6)),
+            lemma: unwrap_feature(features.get(7)),
+            orth_token: unwrap_feature(features.get(8)),
+            orth_base: unwrap_feature(features.get(9)),
+            pron_token: unwrap_feature(features.get(10)),
+            pron_base: unwrap_feature(features.get(11)),
+            kana_token: unwrap_feature(features.get(12)),
+            kana_base: unwrap_feature(features.get(13)),
+            w_type: unwrap_feature(features.get(14)),
+            l_type: unwrap_feature(features.get(15)),
+            form: unwrap_feature(features.get(16)),
+            form_base: unwrap_feature(features.get(17)),
+            i_type: unwrap_feature(features.get(18)),
+            i_form: unwrap_feature(features.get(19)),
+            i_con_type: unwrap_feature(features.get(20)),
+            f_type: unwrap_feature(features.get(21)),
+            f_form: unwrap_feature(features.get(22)),
+            f_con_type: unwrap_feature(features.get(23)),
+            lid: unwrap_feature(features.get(24)),
+            lemma_id: unwrap_feature(features.get(25))
+        }
+    }
+}
+
+fn unwrap_feature(x: Option<&String>) -> Option<String> {
+    match x {
+        None => None,
+        Some(f) => if f == "*" { None } else { Some(f.to_string()) }
+    }
+}
 
 pub struct MorphologicalAnalyzer {
     tokenizer: Tokenizer,
 }
 
 impl MorphologicalAnalyzer {
-    pub fn new(dict_path: &Path) -> Result<Self> {
-        let file = File::open(dict_path)
-            .with_context(|| format!("Failed to open dictionary file: {}", dict_path.display()))?;
-
-        let reader = BufReader::new(file);
-
-        let dict = Dictionary::read(reader)
-            .with_context(|| "Failed to parse dictionary data")?;
-
-        let tokenizer = Tokenizer::new(dict);
-
-        Ok(Self { tokenizer })
+    pub fn new(dict: Dictionary) -> Self {
+        Self {
+            tokenizer: Tokenizer::new(dict)
+        }
     }
 
     pub fn extract_nouns(&self, text: &str) -> Result<Vec<String>> {
@@ -38,20 +102,20 @@ impl MorphologicalAnalyzer {
             worker.tokenize();
 
             for token in worker.token_iter() {
-                let features = token.feature();
-                let parts: Vec<&str> = features.split(',').collect();
+                let parts: Vec<String> = token.feature()
+                    .split(',')
+                    .map(|x| x.to_string())
+                    .collect();
+                let feature = WordFeature::new(parts);
+                // println!{"{:?}", feature};
 
-                if parts.len() > 0 && parts[0] == "名詞" {
+                if feature.pos1 == Some("名詞".to_string()) {
                     let surface = token.surface();
                     if !surface.trim().is_empty() && is_meaningful_noun(surface) {
-                        let reading = if parts.len() > 9 && !parts[9].is_empty() && parts[9] != "*" {
-                            parts[9].to_string() // カタカナ読みを最優先
-                        } else if parts.len() > 10 && !parts[10].is_empty() && parts[10] != "*" {
-                            parts[10].to_string() // 別のカタカナ読みフィールド
-                        } else if parts.len() > 8 && !parts[8].is_empty() && parts[8] != "*" {
-                            parts[8].to_string() // 発音形
-                        } else if parts.len() > 7 && !parts[7].is_empty() && parts[7] != "*" {
-                            parts[7].to_string() // 語彙素読み
+                        let reading = if feature.l_form.is_some() {
+                            feature.l_form.clone().unwrap()
+                        } else if feature.kana_token.is_some() {
+                            feature.kana_token.clone().unwrap()
                         } else {
                             surface.to_string()
                         };
