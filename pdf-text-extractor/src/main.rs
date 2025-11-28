@@ -1,7 +1,7 @@
 use clap::Parser;
 use anyhow::Result;
 use vibrato::Dictionary;
-use std::{fs::File, path::PathBuf};
+use std::{fs::File, io::Read, path::PathBuf};
 
 mod extractor;
 mod formatter;
@@ -41,7 +41,10 @@ fn main() -> Result<()> {
     };
 
     // Extract text from PDF
-    let extracted_text = extractor::extract_pdf_text(&cli.input)?;
+    // let extracted_text = extractor::extract_pdf_text(&cli.input)?;
+    let mut f = File::open("./sample/midpr.txt")?;
+    let mut extracted_text = String::new();
+    let _ = f.read_to_string(&mut extracted_text);
 
     let final_text = if cli.full_text {
         // Format the text normally
