@@ -7,6 +7,8 @@
 
 using namespace std;
 
+static std::string KANA_MAP = "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンヴガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポッャュョーァィゥェォ";
+
 // 疑似乱数ではない乱数
 int64_t rand_int(int64_t l, int64_t r) {  // [l, r]
     static std::random_device rd;
@@ -36,13 +38,11 @@ bool is_range(X x, Y y, XL xl, YL yl, XR xr, YR yr) {
 
 // カタカナ -> int に
 std::vector<int> katakana_to_int(std::string katakana_word) {
-    static std::string kana = "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポッャュョーァィゥェォ";
-
     std::map<std::string, int> katakanaMap;
-    for (int i = 0; i < kana.size(); i += 3) {
+    for (int i = 0; i < KANA_MAP.size(); i += 3) {
         std::string tmp = "";
         for (int j = 0; j < 3; j++) {
-            tmp += kana[i + j];
+            tmp += KANA_MAP[i + j];
         }
         katakanaMap[tmp] = i / 3 + 1;
     }
@@ -61,14 +61,12 @@ std::vector<int> katakana_to_int(std::string katakana_word) {
 
 // int -> カタカナに
 std::string int_to_katakana(const std::vector<int> &katakana_int) {
-    static std::string kana = "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポッャュョーァィゥェォ";
-
     // for(auto x : katakana_int) std::cout << x << " ";
     // std::cout << std::endl;
     std::string katakana_word = "";
     for (int i = 0; i < katakana_int.size(); i++) {
         // std::cout << katakana_int[i] << std::endl;
-        std::string tmp = kana.substr((katakana_int[i] - 1) * 3, 3);
+        std::string tmp = KANA_MAP.substr((katakana_int[i] - 1) * 3, 3);
         katakana_word += tmp;
     }
 
@@ -281,26 +279,29 @@ Score_t State::evaluate() {
     Score_t eval = 0;
 
     static const int overlap_weight = 1000;
-    static const int expand_state_weight = -50;
-    static const int char_weight = 3;
+    static const int expand_state_weight = 1;
+    // static const int char_weight = 3;
     int cnt1 = 0, cnt2 = 0;
+    int white = 0;
     for (int i = 0; i < H; i++) {
         for (int j = 0; j < W; j++) {
             int tmp = right[i][j] + down[i][j];
             if (tmp == 2) cnt2++;
-            if (tmp == 1) cnt1++;
+            // if (tmp == 1) cnt1++;
+            if (tmp > 0) white++;
         }
     }
     eval += cnt2 * overlap_weight;
-    eval += cnt1 * char_weight;
-    eval += H * W * expand_state_weight;
-    eval *= 1000;
+    // eval += cnt1 * char_weight;
+    // eval -= H * W * expand_state_weight;
+    eval = eval + (double)eval * (white / (double)(H * W));
+    // eval *= 1000;
 
-    std::vector<Score_t> best(word_num);
-    for (Action& act : get_actions()) {
-        best[act.word_index] = std::max(best[act.word_index], act.eval);
-    }
-    for (Score_t& x : best) eval += x;
+    // std::vector<Score_t> best(word_num);
+    // for (Action& act : get_actions()) {
+    //     best[act.word_index] = std::max(best[act.word_index], act.eval);
+    // }
+    // for (Score_t& x : best) eval += x;
     evaluated_score = eval;
     return eval;
 }
@@ -457,7 +458,7 @@ std::vector<std::string> getSampleWords() {
 
 // メイン関数
 int main() {
-    std::ifstream ifs("./sample01.nouns.txt");
+    std::ifstream ifs("./sample1_unidic3-1-1.txt");
     if (!ifs) {
         std::cout << "Failed to open the file" << std::endl;
         return 0;
@@ -508,7 +509,7 @@ int main() {
     // state.greedy();
 
     // ビームサーチの場合
-    int width = 5, depth = 30;
+    int width = 10, depth = 15;
     State beam_result = beamsearch(words, width, depth);
 
     std::cout << std::string(50, '=') << std::endl;
