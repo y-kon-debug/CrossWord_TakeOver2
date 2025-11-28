@@ -1,0 +1,38 @@
+/dict/
+
+# Rust
+/target/
+**/*.rs.bk
+*.pdb
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Claude Code
+.claude/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Environment variables
+.env
+.env.local
+.env.production
+
+# Dictionary files (typically large binary files)
+/dictionaries/
+*.dic
+*.def
+
+# Temporary files
+tmp/
+temp/
+*.tmp
