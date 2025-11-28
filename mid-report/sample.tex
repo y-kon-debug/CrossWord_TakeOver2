@@ -8,6 +8,7 @@
 \usepackage{funinfosys}
 \usepackage{url}
 \usepackage[dvipdfmx]{graphicx}
+\usepackage{amssymb, amsmath}
 \author{%
 1022219 山﨑天我\\指導教員 : 角康之
 }
@@ -184,6 +185,45 @@ mecab-ipadic-NEologdはすでに2020年で単語の追加が行われなくな�
 % \bibitem{efghij}
 % 	E.Fggg and H.Ijjj, Electrical Engineering, KKPress, 2003, 281-284.
 \end{thebibliography}
+
+% \[
+% 	f(x) =
+% 	\begin{cases}
+% 		1 \\
+% 		0 
+% 	\end{cases}
+% \]
+
+% \[
+% f(x)=
+%     \begin{cases}
+%         % \frac{1}{x}   &     \\
+%         -x^2+1        &   \\
+% 				1 &
+%     \end{cases}
+% \]
+
+
+\[
+o_{i,j}=
+\begin{cases}
+  1 & \text{(i,j)で単語が交差する} \\
+  0 & \text{(i,j)で単語が交差しない}
+\end{cases}
+\]
+
+\[
+c_{i,j}=
+\begin{cases}
+  1 & \text{(i,j)が白マス} \\
+  0 & \text{(i,j)が黒マス}
+\end{cases}
+\]
+
+\[S' = 1000\sum_{(i, j) = (1,1)}^{(H, W)}{o_{i,j}} -50 HW\]
+
+\[S = S'\dfrac{\sum_{(i, j) = (1,1)}^{(H, W)}{c_{i,j}}}{HW}\]
+
 \end{document}
 %
 %
