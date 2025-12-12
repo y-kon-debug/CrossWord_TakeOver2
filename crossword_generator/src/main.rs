@@ -5,7 +5,10 @@ use std::fs::File;
 use std::io::{BufRead, BufReader};
 
 mod kana;
+mod types;
+
 use kana::{katakana_to_int, int_to_katakana};
+use types::{Cell, Clue, CrosswordPuzzle, Position, Size, Clues};
 
 // 型定義
 type ScoreT = i64;
@@ -16,7 +19,6 @@ const CHAR_BEGIN: u8 = 1; // ア == CHAR_BEGIN == 1
 // const CHAR_NUM: u8 = 81; // カタカナの数
 const RIGHT: Dir = false;
 const DOWN: Dir = true;
-
 
 // ヘルパー関数
 fn rand_int(l: i64, r: i64) -> i64 {
@@ -410,6 +412,153 @@ impl State {
     fn get_evaluated_score(&self) -> ScoreT {
         self.evaluated_score
     }
+
+    // 単語の開始位置と方向を検出
+    fn find_words(&self) -> Vec<(usize, usize, Dir, String)> {
+        let mut words = Vec::new();
+
+        for i in 0..self.h {
+            for j in 0..self.w {
+                if self.state[i][j] == 0 {
+                    continue;
+                }
+
+                let is_horizontal_head =
+                    self.right[i][j] && 
+                    self.state[i]
+                            .get(j-1)
+                            .is_none_or(|x| x == &0u8);
+                
+                if is_horizontal_head {
+                    let horizontal_word: Vec<u8> = self.state[i][j..(self.state[i].len())]
+                        .split(|chara| chara == &0u8)
+                        .nth(0)
+                        .unwrap_or_default()
+                        .to_vec();
+                    if horizontal_word.len() > 1 {
+                        words.push(
+                            (
+                                i,
+                                j,
+                                RIGHT,
+                                int_to_katakana(&horizontal_word)
+                            )
+                        );
+                    }
+                }
+
+                let is_vertical_head =
+                    self.down[i][j] &&
+                    self.state
+                            .get(i-1)
+                            .is_none_or(|x| x[j] == 0u8);
+                
+                if is_vertical_head {
+                    let vertical_word: Vec<u8> = (i..(self.h))
+                        .map(|v_index| self.state[v_index][j])
+                        .take_while(|x| x != &0u8)
+                        .collect();
+                    if vertical_word.len() > 1 {
+                        words.push(
+                            (
+                                i,
+                                j,
+                                DOWN,
+                                int_to_katakana(&vertical_word)
+                            )
+                        );
+                    }
+                }
+            }
+        }
+
+        words
+    }
+
+    // JSON形式でクロスワードパズルを出力
+    fn to_json(&self) -> Result<String, Box<dyn std::error::Error>> {
+        // 単語の開始位置を特定
+        let words = self.find_words();
+        let mut number_grid = vec![vec![0u32; self.w]; self.h];
+        let mut clue_number = 1u32;
+
+        // セル番号を割り当て
+        for (row, col, _dir, _word) in &words {
+            if number_grid[*row][*col] == 0 {
+                number_grid[*row][*col] = clue_number;
+                clue_number += 1;
+            }
+        }
+
+        // グリッドを作成
+        let mut grid = Vec::new();
+        for i in 0..self.h {
+            let mut row = Vec::new();
+            for j in 0..self.w {
+                let cell = if self.state[i][j] == 0 {
+                    Cell {
+                        letter: None,
+                        is_blocked: true,
+                        number: None,
+                    }
+                } else {
+                    Cell {
+                        letter: Some(int_to_katakana(&[self.state[i][j]])),
+                        is_blocked: false,
+                        number: if number_grid[i][j] > 0 { Some(number_grid[i][j]) } else { None },
+                    }
+                };
+                row.push(cell);
+            }
+            grid.push(row);
+        }
+
+        // ヒントを作成
+        let mut across_clues = Vec::new();
+        let mut down_clues = Vec::new();
+
+        for (row, col, dir, word) in words {
+            let number = number_grid[row][col];
+            let clue = Clue {
+                number,
+                text: String::new(), // ヒント文は空文字列
+                answer: word.clone(),
+                start_position: Position {
+                    x: col as u32,
+                    y: row as u32,
+                },
+                length: word.chars().count() as u32,
+                direction: if dir == RIGHT { "across".to_string() } else { "down".to_string() },
+            };
+
+            if dir == RIGHT {
+                across_clues.push(clue);
+            } else {
+                down_clues.push(clue);
+            }
+        }
+
+        // 番号順にソート
+        across_clues.sort_by_key(|c| c.number);
+        down_clues.sort_by_key(|c| c.number);
+
+        let puzzle = CrosswordPuzzle {
+            id: "generated".to_string(),
+            title: "Generated Crossword".to_string(),
+            size: Size {
+                width: self.w as u32,
+                height: self.h as u32,
+            },
+            grid,
+            clues: Clues {
+                across: across_clues,
+                down: down_clues,
+            },
+            language: "ja".to_string(),
+        };
+
+        Ok(serde_json::to_string_pretty(&puzzle)?)
+    }
 }
 
 impl PartialEq for State {
@@ -522,4 +671,12 @@ fn main() {
     beam_result.print_katakana();
 
     println!("\n最終評価値: {}", beam_result.get_evaluated_score());
+
+    // JSON形式で出力
+    println!("\n{}", "=".repeat(50));
+    println!("JSON出力:");
+    match beam_result.to_json() {
+        Ok(json) => println!("{}", json),
+        Err(e) => eprintln!("JSON出力エラー: {}", e),
+    }
 }
