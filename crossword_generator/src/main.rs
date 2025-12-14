@@ -3,6 +3,7 @@ use std::cmp::{max, min};
 use std::collections::BinaryHeap;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 mod kana;
 mod types;
@@ -542,9 +543,14 @@ impl State {
         across_clues.sort_by_key(|c| c.number);
         down_clues.sort_by_key(|c| c.number);
 
+        let now = SystemTime::now();
+        let timestamp = now.duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+
         let puzzle = CrosswordPuzzle {
-            id: "generated".to_string(),
-            title: "Generated Crossword".to_string(),
+            id: timestamp.to_string(),
+            title: timestamp.to_string(),
             size: Size {
                 width: self.w as u32,
                 height: self.h as u32,
@@ -672,11 +678,16 @@ fn main() {
 
     println!("\n最終評価値: {}", beam_result.get_evaluated_score());
 
-    // JSON形式で出力
+    // JSON形式でファイルに出力
     println!("\n{}", "=".repeat(50));
-    println!("JSON出力:");
     match beam_result.to_json() {
-        Ok(json) => println!("{}", json),
+        Ok(json) => {
+            if let Err(e) = std::fs::write("output.json", &json) {
+                eprintln!("ファイル書き込みエラー: {}", e);
+            } else {
+                println!("JSONファイル出力: output.json");
+            }
+        }
         Err(e) => eprintln!("JSON出力エラー: {}", e),
     }
 }
