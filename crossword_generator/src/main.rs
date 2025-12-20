@@ -11,6 +11,8 @@ mod types;
 use kana::{katakana_to_int, int_to_katakana};
 use types::{Cell, Clue, CrosswordPuzzle, Position, Size, Clues};
 
+use crate::types::Word;
+
 // 型定義
 type ScoreT = i64;
 type Dir = bool;
@@ -81,13 +83,14 @@ struct State {
     down: Vec<Vec<bool>>,
     word_num: usize,
     words: Vec<Vec<u8>>,
+    word_surfaces: Vec<String>,
     is_used_words: Vec<bool>,
     evaluated_score: ScoreT,
 }
 
 impl State {
     // コンストラクタ
-    fn new(words: Vec<Vec<u8>>, init_word_index: Option<usize>) -> Self {
+    fn new(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, init_word_index: Option<usize>) -> Self {
         let word_num = words.len();
         let mut state = Self {
             h: 0,
@@ -97,6 +100,7 @@ impl State {
             down: Vec::new(),
             word_num,
             words,
+            word_surfaces,
             is_used_words: vec![false; word_num],
             evaluated_score: 0,
         };
@@ -415,7 +419,7 @@ impl State {
     }
 
     // 単語の開始位置と方向を検出
-    fn find_words(&self) -> Vec<(usize, usize, Dir, String)> {
+    fn find_words(&self) -> Vec<Word> {
         let mut words = Vec::new();
 
         for i in 0..self.h {
@@ -438,12 +442,14 @@ impl State {
                         .to_vec();
                     if horizontal_word.len() > 1 {
                         words.push(
-                            (
-                                i,
-                                j,
-                                RIGHT,
-                                int_to_katakana(&horizontal_word)
-                            )
+                            Word {
+                                start_position: Position {
+                                    x: j as u32,
+                                    y: i as u32
+                                },
+                                reading: int_to_katakana(&horizontal_word),
+                                direction: RIGHT
+                            }
                         );
                     }
                 }
@@ -461,12 +467,14 @@ impl State {
                         .collect();
                     if vertical_word.len() > 1 {
                         words.push(
-                            (
-                                i,
-                                j,
-                                DOWN,
-                                int_to_katakana(&vertical_word)
-                            )
+                            Word {
+                                start_position: Position {
+                                    x: j as u32,
+                                    y: i as u32
+                                },
+                                reading: int_to_katakana(&vertical_word),
+                                direction: DOWN
+                            }
                         );
                     }
                 }
@@ -484,9 +492,9 @@ impl State {
         let mut clue_number = 1u32;
 
         // セル番号を割り当て
-        for (row, col, _dir, _word) in &words {
-            if number_grid[*row][*col] == 0 {
-                number_grid[*row][*col] = clue_number;
+        for word in &words {
+            if number_grid[word.start_position.y as usize][word.start_position.x as usize] == 0 {
+                number_grid[word.start_position.y as usize][word.start_position.x as usize] = clue_number;
                 clue_number += 1;
             }
         }
@@ -518,21 +526,28 @@ impl State {
         let mut across_clues = Vec::new();
         let mut down_clues = Vec::new();
 
-        for (row, col, dir, word) in words {
-            let number = number_grid[row][col];
+        for word in words {
+            let number = number_grid[word.start_position.y as usize][word.start_position.x as usize];
+            
+            let reading_as_num = katakana_to_int(&word.reading);
+            let word_index = self.words.iter().position(|x| **x == reading_as_num.clone());
+            // TODO: ここをgenerate_clueとかにする必要がある。
+            let clue_text: String = match word_index {
+                Some(index) => {
+                    self.word_surfaces[index].clone()
+                }
+                None => String::new()
+            };
             let clue = Clue {
                 number,
-                text: String::new(), // ヒント文は空文字列
-                answer: word.clone(),
-                start_position: Position {
-                    x: col as u32,
-                    y: row as u32,
-                },
-                length: word.chars().count() as u32,
-                direction: if dir == RIGHT { "across".to_string() } else { "down".to_string() },
+                text:clue_text, 
+                answer: word.reading.clone(),
+                start_position: word.start_position.clone(),
+                length: word.reading.chars().count() as u32,
+                direction: if word.direction == RIGHT { "across".to_string() } else { "down".to_string() },
             };
 
-            if dir == RIGHT {
+            if word.direction == RIGHT {
                 across_clues.push(clue);
             } else {
                 down_clues.push(clue);
@@ -588,17 +603,17 @@ impl Ord for State {
 }
 
 // ビームサーチ
-fn beamsearch(words: Vec<Vec<u8>>, beam_width: usize, beam_depth: usize) -> State {
+fn beamsearch(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, beam_width: usize, beam_depth: usize) -> State {
     let n = words.len();
     let mut pq = BinaryHeap::new();
 
     // 各単語を初期単語として状態を初期化
     for i in 0..n {
-        let s = State::new(words.clone(), Some(i));
+        let s = State::new(words.clone(), word_surfaces.clone(), Some(i));
         pq.push(s);
     }
 
-    let mut ret = State::new(words, None);
+    let mut ret = State::new(words, word_surfaces, None);
     for depth in 0..beam_depth {
         println!("ビームサーチ深度: {}/{}", depth + 1, beam_depth);
 
@@ -627,11 +642,12 @@ fn beamsearch(words: Vec<Vec<u8>>, beam_width: usize, beam_depth: usize) -> Stat
 }
 
 // ファイルから単語を読み込む
-fn load_words_from_file(filename: &str) -> Result<Vec<Vec<u8>>, Box<dyn std::error::Error>> {
+fn load_words_from_file(filename: &str) -> Result<(Vec<Vec<u8>>, Vec<String>), Box<dyn std::error::Error>> {
     let file = File::open(filename)?;
     let reader = BufReader::new(file);
 
     let mut words = Vec::new();
+    let mut word_surfaces: Vec<String> = Vec::new();
 
     for line in reader.lines() {
         let line = line?;
@@ -646,19 +662,20 @@ fn load_words_from_file(filename: &str) -> Result<Vec<Vec<u8>>, Box<dyn std::err
                 // 空でない場合のみ追加
                 if !word_as_ints.is_empty() {
                     words.push(word_as_ints);
+                    word_surfaces.push(parts[0].to_string());
                 }
             },
             None => {}
         }
     }
 
-    Ok(words)
+    Ok((words, word_surfaces))
 }
 
 fn main() {
-    let words = match load_words_from_file("./sample1_unidic3-1-1.txt") {
-        Ok(words) if !words.is_empty() => {
-            words
+    let word_pair = match load_words_from_file("./sample1_unidic3-1-1.txt") {
+        Ok(word_pair) if !word_pair.0.is_empty() => {
+            word_pair
         },
         Ok(_) => {
             return;
@@ -671,7 +688,7 @@ fn main() {
     // ビームサーチの場合
     let width = 10;
     let depth = 15;
-    let beam_result = beamsearch(words, width, depth);
+    let beam_result = beamsearch(word_pair.0, word_pair.1, width, depth);
 
     println!("{}", "=".repeat(50));
     beam_result.print_katakana();

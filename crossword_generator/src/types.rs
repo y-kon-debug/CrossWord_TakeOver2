@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::Dir;
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Cell {
     pub letter: Option<String>, 
@@ -17,6 +19,13 @@ pub struct Clue {
     pub start_position: Position,
     pub length: u32, 
     pub direction: String, // "across" または "down"
+}
+
+#[derive(Debug, Clone)]
+pub struct Word {
+    pub start_position: Position,
+    pub reading: String,
+    pub direction: Dir,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
