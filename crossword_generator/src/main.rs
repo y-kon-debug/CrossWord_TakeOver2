@@ -7,9 +7,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 mod kana;
 mod types;
+mod clue;
 
 use kana::{katakana_to_int, int_to_katakana};
 use types::{Cell, Clue, CrosswordPuzzle, Position, Size, Clues};
+use clue::generate_clue;
 
 use crate::types::Word;
 
@@ -485,7 +487,7 @@ impl State {
     }
 
     // JSON形式でクロスワードパズルを出力
-    fn to_json(&self) -> Result<String, Box<dyn std::error::Error>> {
+    async fn to_json(&self) -> Result<String, Box<dyn std::error::Error>> {
         // 単語の開始位置を特定
         let words = self.find_words();
         let mut number_grid = vec![vec![0u32; self.w]; self.h];
@@ -531,10 +533,15 @@ impl State {
             
             let reading_as_num = katakana_to_int(&word.reading);
             let word_index = self.words.iter().position(|x| **x == reading_as_num.clone());
-            // TODO: ここをgenerate_clueとかにする必要がある。
             let clue_text: String = match word_index {
                 Some(index) => {
-                    self.word_surfaces[index].clone()
+                    match generate_clue(&word, &self.word_surfaces[index]).await {
+                        Ok(t) => t,
+                        Err(e) => {
+                            eprintln!{"{}", e};
+                            String::new()
+                        }
+                    }
                 }
                 None => String::new()
             };
@@ -672,7 +679,8 @@ fn load_words_from_file(filename: &str) -> Result<(Vec<Vec<u8>>, Vec<String>), B
     Ok((words, word_surfaces))
 }
 
-fn main() {
+#[tokio::main]
+async fn main() {
     let word_pair = match load_words_from_file("./sample1_unidic3-1-1.txt") {
         Ok(word_pair) if !word_pair.0.is_empty() => {
             word_pair
@@ -697,7 +705,7 @@ fn main() {
 
     // JSON形式でファイルに出力
     println!("\n{}", "=".repeat(50));
-    match beam_result.to_json() {
+    match beam_result.to_json().await {
         Ok(json) => {
             if let Err(e) = std::fs::write("output.json", &json) {
                 eprintln!("ファイル書き込みエラー: {}", e);
