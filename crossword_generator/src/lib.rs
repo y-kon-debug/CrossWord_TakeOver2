@@ -9,7 +9,7 @@ mod kana;
 mod types;
 mod clue;
 
-use kana::{katakana_to_int, int_to_katakana};
+pub use kana::{katakana_to_int, int_to_katakana};
 use types::{Cell, Clue, CrosswordPuzzle, Position, Size, Clues};
 use clue::generate_clue;
 
@@ -77,7 +77,7 @@ impl Ord for Action {
 
 // Stateクラス
 #[derive(Debug, Clone)]
-struct State {
+pub struct State {
     h: usize,
     w: usize,
     state: Vec<Vec<u8>>,
@@ -487,7 +487,7 @@ impl State {
     }
 
     // JSON形式でクロスワードパズルを出力
-    async fn to_json(&self) -> Result<String, Box<dyn std::error::Error>> {
+    pub async fn to_json(&self) -> Result<String, Box<dyn std::error::Error>> {
         // 単語の開始位置を特定
         let words = self.find_words();
         let mut number_grid = vec![vec![0u32; self.w]; self.h];
@@ -610,7 +610,7 @@ impl Ord for State {
 }
 
 // ビームサーチ
-fn beamsearch(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, beam_width: usize, beam_depth: usize) -> State {
+pub fn beamsearch(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, beam_width: usize, beam_depth: usize) -> State {
     let n = words.len();
     let mut pq = BinaryHeap::new();
 
@@ -622,7 +622,7 @@ fn beamsearch(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, beam_width: usize
 
     let mut ret = State::new(words, word_surfaces, None);
     for depth in 0..beam_depth {
-        println!("ビームサーチ深度: {}/{}", depth + 1, beam_depth);
+        // println!("ビームサーチ深度: {}/{}", depth + 1, beam_depth);
 
         let mut npq = BinaryHeap::new();
         for _j in 0..beam_width {
@@ -640,10 +640,10 @@ fn beamsearch(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, beam_width: usize
         }
         pq = npq;
 
-        // 進行状況を表示
-        if let Some(best_current) = pq.peek() {
-            println!("  現在の最高評価値: {}", best_current.get_evaluated_score());
-        }
+        // // 進行状況を表示
+        // if let Some(best_current) = pq.peek() {
+        //     println!("  現在の最高評価値: {}", best_current.get_evaluated_score());
+        // }
     }
     ret
 }
@@ -679,40 +679,40 @@ fn load_words_from_file(filename: &str) -> Result<(Vec<Vec<u8>>, Vec<String>), B
     Ok((words, word_surfaces))
 }
 
-#[tokio::main]
-async fn main() {
-    let word_pair = match load_words_from_file("./sample1_unidic3-1-1.txt") {
-        Ok(word_pair) if !word_pair.0.is_empty() => {
-            word_pair
-        },
-        Ok(_) => {
-            return;
-        },
-        Err(_) => {
-            return;
-        }
-    };
+// #[tokio::main]
+// async fn main() {
+//     let word_pair = match load_words_from_file("./sample1_unidic3-1-1.txt") {
+//         Ok(word_pair) if !word_pair.0.is_empty() => {
+//             word_pair
+//         },
+//         Ok(_) => {
+//             return;
+//         },
+//         Err(_) => {
+//             return;
+//         }
+//     };
 
-    // ビームサーチの場合
-    let width = 10;
-    let depth = 15;
-    let beam_result = beamsearch(word_pair.0, word_pair.1, width, depth);
+//     // ビームサーチの場合
+//     let width = 10;
+//     let depth = 15;
+//     let beam_result = beamsearch(word_pair.0, word_pair.1, width, depth);
 
-    println!("{}", "=".repeat(50));
-    beam_result.print_katakana();
+//     println!("{}", "=".repeat(50));
+//     beam_result.print_katakana();
 
-    println!("\n最終評価値: {}", beam_result.get_evaluated_score());
+//     println!("\n最終評価値: {}", beam_result.get_evaluated_score());
 
-    // JSON形式でファイルに出力
-    println!("\n{}", "=".repeat(50));
-    match beam_result.to_json().await {
-        Ok(json) => {
-            if let Err(e) = std::fs::write("output.json", &json) {
-                eprintln!("ファイル書き込みエラー: {}", e);
-            } else {
-                println!("JSONファイル出力: output.json");
-            }
-        }
-        Err(e) => eprintln!("JSON出力エラー: {}", e),
-    }
-}
+//     // JSON形式でファイルに出力
+//     println!("\n{}", "=".repeat(50));
+//     match beam_result.to_json().await {
+//         Ok(json) => {
+//             if let Err(e) = std::fs::write("output.json", &json) {
+//                 eprintln!("ファイル書き込みエラー: {}", e);
+//             } else {
+//                 println!("JSONファイル出力: output.json");
+//             }
+//         }
+//         Err(e) => eprintln!("JSON出力エラー: {}", e),
+//     }
+// }

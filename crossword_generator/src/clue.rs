@@ -32,7 +32,7 @@ pub async fn generate_clue(word: &Word, word_surface: &str) -> Result<String, Bo
         ])
         .build()?;
 
-    println!("{}", serde_json::to_string(&request).unwrap());
+    // println!("{}", serde_json::to_string(&request).unwrap());
 
     let response = client
         .chat()
@@ -40,12 +40,12 @@ pub async fn generate_clue(word: &Word, word_surface: &str) -> Result<String, Bo
         .create(request)
         .await?;
 
-    for choice in &response.choices {
-        println!(
-            "{}: Role: {}  Content: {:?}",
-            choice.index, choice.message.role, choice.message.content
-        );
-    }
+    // for choice in &response.choices {
+    //     println!(
+    //         "{}: Role: {}  Content: {:?}",
+    //         choice.index, choice.message.role, choice.message.content
+    //     );
+    // }
 
     return match &response.choices[0].message.content {
         Some(clue_text) => {
