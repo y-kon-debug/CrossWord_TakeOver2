@@ -1,0 +1,427 @@
+{
+  "id": "1767885884",
+  "title": "1767885884",
+  "size": {
+    "width": 7,
+    "height": 9
+  },
+  "grid": [
+    [
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      }
+    ],
+    [
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": "モ",
+        "isBlocked": false,
+        "number": 1
+      },
+      {
+        "letter": "ノ",
+        "isBlocked": false,
+        "number": null
+      },
+      {
+        "letter": "ガ",
+        "isBlocked": false,
+        "number": null
+      },
+      {
+        "letter": "タ",
+        "isBlocked": false,
+        "number": 2
+      },
+      {
+        "letter": "リ",
+        "isBlocked": false,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      }
+    ],
+    [
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": "ク",
+        "isBlocked": false,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": "ク",
+        "isBlocked": false,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      }
+    ],
+    [
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": "テ",
+        "isBlocked": false,
+        "number": 3
+      },
+      {
+        "letter": "イ",
+        "isBlocked": false,
+        "number": null
+      },
+      {
+        "letter": "ギ",
+        "isBlocked": false,
+        "number": 4
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      }
+    ],
+    [
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": "キ",
+        "isBlocked": false,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": "ョ",
+        "isBlocked": false,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      }
+    ],
+    [
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": "ド",
+        "isBlocked": false,
+        "number": 5
+      },
+      {
+        "letter": "ウ",
+        "isBlocked": false,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      }
+    ],
+    [
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": "セ",
+        "isBlocked": false,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      }
+    ],
+    [
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": "イ",
+        "isBlocked": false,
+        "number": 6
+      },
+      {
+        "letter": "チ",
+        "isBlocked": false,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      }
+    ],
+    [
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      },
+      {
+        "letter": null,
+        "isBlocked": true,
+        "number": null
+      }
+    ]
+  ],
+  "clues": {
+    "across": [
+      {
+        "number": 1,
+        "text": "長編の小説や昔話などの総称",
+        "answer": "モノガタリ",
+        "startPosition": {
+          "x": 1,
+          "y": 1
+        },
+        "length": 5,
+        "direction": "across"
+      },
+      {
+        "number": 3,
+        "text": "ある事柄の意味や範囲を規定すること。",
+        "answer": "テイギ",
+        "startPosition": {
+          "x": 1,
+          "y": 3
+        },
+        "length": 3,
+        "direction": "across"
+      },
+      {
+        "number": 5,
+        "text": "歩行者や車が行き交う路面",
+        "answer": "ドウ",
+        "startPosition": {
+          "x": 2,
+          "y": 5
+        },
+        "length": 2,
+        "direction": "across"
+      },
+      {
+        "number": 6,
+        "text": "数を数えるとき、はじめに使う数字。",
+        "answer": "イチ",
+        "startPosition": {
+          "x": 3,
+          "y": 7
+        },
+        "length": 2,
+        "direction": "across"
+      }
+    ],
+    "down": [
+      {
+        "number": 1,
+        "text": "何かを達成するために定めるゴール。",
+        "answer": "モクテキ",
+        "startPosition": {
+          "x": 1,
+          "y": 1
+        },
+        "length": 4,
+        "direction": "down"
+      },
+      {
+        "number": 2,
+        "text": "家を丁寧に表す漢字一文字",
+        "answer": "タク",
+        "startPosition": {
+          "x": 4,
+          "y": 1
+        },
+        "length": 2,
+        "direction": "down"
+      },
+      {
+        "number": 4,
+        "text": "国や自治体が政策を実行し、秩序を維持する仕組み。",
+        "answer": "ギョウセイ",
+        "startPosition": {
+          "x": 3,
+          "y": 3
+        },
+        "length": 5,
+        "direction": "down"
+      }
+    ]
+  },
+  "language": "ja"
+}
