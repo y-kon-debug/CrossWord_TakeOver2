@@ -10,7 +10,7 @@ mod types;
 mod clue;
 
 pub use kana::{katakana_to_int, int_to_katakana};
-use types::{Cell, Clue, CrosswordPuzzle, Position, Size, Clues};
+pub use types::{Cell, Clue, CrosswordPuzzle, Position, Size, Clues};
 use clue::generate_clue;
 
 use crate::types::Word;
@@ -90,6 +90,7 @@ pub struct State {
     evaluated_score: ScoreT,
 }
 
+#[allow(dead_code)]
 impl State {
     // コンストラクタ
     fn new(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, init_word_index: Option<usize>) -> Self {
@@ -487,7 +488,8 @@ impl State {
     }
 
     // JSON形式でクロスワードパズルを出力
-    pub async fn to_json(&self) -> Result<String, Box<dyn std::error::Error>> {
+    // pub async fn to_json(&self) -> Result<String, Box<dyn std::error::Error>> {
+    pub async fn to_json(&self) -> Result<CrosswordPuzzle, Box<dyn std::error::Error + 'static>> {
         // 単語の開始位置を特定
         let words = self.find_words();
         let mut number_grid = vec![vec![0u32; self.w]; self.h];
@@ -585,7 +587,8 @@ impl State {
             language: "ja".to_string(),
         };
 
-        Ok(serde_json::to_string_pretty(&puzzle)?)
+        // Ok(serde_json::to_string_pretty(&puzzle)?)
+        Ok(puzzle)
     }
 }
 
@@ -621,7 +624,7 @@ pub fn beamsearch(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, beam_width: u
     }
 
     let mut ret = State::new(words, word_surfaces, None);
-    for depth in 0..beam_depth {
+    for _depth in 0..beam_depth {
         // println!("ビームサーチ深度: {}/{}", depth + 1, beam_depth);
 
         let mut npq = BinaryHeap::new();
@@ -649,6 +652,7 @@ pub fn beamsearch(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, beam_width: u
 }
 
 // ファイルから単語を読み込む
+#[allow(dead_code)]
 fn load_words_from_file(filename: &str) -> Result<(Vec<Vec<u8>>, Vec<String>), Box<dyn std::error::Error>> {
     let file = File::open(filename)?;
     let reader = BufReader::new(file);
