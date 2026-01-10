@@ -1,7 +1,6 @@
-use anyhow::Result;
+use anyhow::{anyhow, Result};
 use reqwest::Client;
 use scraper::{Html, Selector};
-use std::error::Error;
 use url::Url;
 
 /// Extract text from a web URL.
@@ -29,7 +28,7 @@ use url::Url;
 /// # Ok(())
 /// # }
 /// ```
-pub async fn extract_from_url(url: &str) -> Result<String, Box<dyn Error + 'static>> {
+pub async fn extract_from_url(url: &str) -> Result<String> {
     // Validate URL
     let parsed_url = validate_url(url)?;
 
@@ -43,46 +42,46 @@ pub async fn extract_from_url(url: &str) -> Result<String, Box<dyn Error + 'stat
 }
 
 /// Validate and parse URL.
-fn validate_url(url: &str) -> Result<Url, Box<dyn Error + 'static>> {
+fn validate_url(url: &str) -> Result<Url> {
     let parsed = Url::parse(url)
-        .map_err(|e| format!("Invalid URL '{}': {}", url, e))?;
+        .map_err(|e| anyhow!("Invalid URL '{}': {}", url, e))?;
 
     // Ensure it's HTTP or HTTPS
     match parsed.scheme() {
         "http" | "https" => Ok(parsed),
-        scheme => Err(format!("Unsupported URL scheme '{}'. Only HTTP and HTTPS are supported", scheme).into()),
+        scheme => Err(anyhow!("Unsupported URL scheme '{}'. Only HTTP and HTTPS are supported", scheme).into()),
     }
 }
 
 /// Fetch HTML content from URL.
-async fn fetch_html_content(url: &str) -> Result<String, Box<dyn Error + 'static>> {
+async fn fetch_html_content(url: &str) -> Result<String> {
     let client = Client::builder()
         .redirect(reqwest::redirect::Policy::default()) // Auto-follow redirects with no limit
         .build()
-        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
+        .map_err(|e| anyhow!("Failed to create HTTP client: {}", e))?;
 
     let response = client
         .get(url)
         .header("User-Agent", "pdf-text-extractor/0.1.0")
         .send()
         .await
-        .map_err(|e| format!("HTTP request failed for '{}': {}", url, e))?;
+        .map_err(|e| anyhow!("HTTP request failed for '{}': {}", url, e))?;
 
     // Check if the request was successful
     if !response.status().is_success() {
-        return Err(format!("HTTP request failed with status {}: {}", response.status(), url).into());
+        return Err(anyhow!("HTTP request failed with status {}: {}", response.status(), url).into());
     }
 
     let html = response
         .text()
         .await
-        .map_err(|e| format!("Failed to read response body: {}", e))?;
+        .map_err(|e| anyhow!("Failed to read response body: {}", e))?;
 
     Ok(html)
 }
 
 /// Extract readable text content from HTML.
-fn extract_text_from_html(html: &str) -> Result<String, Box<dyn Error + 'static>> {
+fn extract_text_from_html(html: &str) -> Result<String> {
     let document = Html::parse_document(html);
     let mut text_parts = Vec::new();
 
@@ -138,7 +137,7 @@ fn extract_text_from_html(html: &str) -> Result<String, Box<dyn Error + 'static>
     }
 
     if text_parts.is_empty() {
-        return Err("No readable text content found in HTML".into());
+        return Err(anyhow!("No readable text content found in HTML"));
     }
 
     // Join all text parts with double newlines for paragraph separation
