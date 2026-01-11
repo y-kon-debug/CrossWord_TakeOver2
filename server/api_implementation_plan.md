@@ -178,7 +178,7 @@ const SERVER_PORT: u16 = 12000;
 cd server && cargo run
 
 # リクエスト例
-curl -X POST http://localhost:3001/generate-crossword \
+curl -X POST http://localhost:12000/generate-crossword \
   -F "urls[]=https://example1.com" \
   -F "urls[]=https://example2.com" \
   -F "files[]=@document1.pdf" \

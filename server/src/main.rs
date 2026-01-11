@@ -1,6 +1,6 @@
-use axum::{routing::post, Router};
+use axum::{Router, extract::DefaultBodyLimit, routing::post};
 use std::{env, sync::Arc};
-use tower_http::{cors::CorsLayer, limit::RequestBodyLimitLayer};
+use tower_http::{cors::CorsLayer, limit::{RequestBodyLimit, RequestBodyLimitLayer}};
 
 use crate::handlers::crossword::generate_crossword_handler;
 
@@ -29,7 +29,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync + 'static>
     let app = Router::new()
         .route("/generate-crossword", post(generate_crossword_handler))
         .layer(CorsLayer::permissive())
-        .layer(RequestBodyLimitLayer::new(4 * 1024 * 1024 * 1024)) // 4GB limit
+        .layer(DefaultBodyLimit::disable())
         .with_state(client);
 
     // Server configuration

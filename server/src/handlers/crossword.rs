@@ -56,6 +56,7 @@ async fn process_crossword_request(
             name if name.starts_with("files[") || name == "files" => {
                 // Handle file fields
                 if field.file_name().is_some() {
+                    println!("filename = {:?}", field.file_name());
                     let temp_file = save_temp_file(field).await?;
                     request.files.push(temp_file);
                 }
