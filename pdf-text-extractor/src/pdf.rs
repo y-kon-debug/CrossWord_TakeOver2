@@ -8,10 +8,11 @@ pub fn extract_pdf_text(pdf_path: &Path) -> Result<String> {
         return Err(anyhow::anyhow!("PDF file does not exist: {}", pdf_path.display()));
     }
 
+    // 一時ファイルに.pdf拡張子がつかないので判定を削除
     // Check if file has .pdf extension
-    if pdf_path.extension().and_then(|s| s.to_str()) != Some("pdf") {
-        return Err(anyhow::anyhow!("File is not a PDF: {}", pdf_path.display()));
-    }
+    // if pdf_path.extension().and_then(|s| s.to_str()) != Some("pdf") {
+    //     return Err(anyhow::anyhow!("File is not a PDF: {}", pdf_path.display()));
+    // }
 
     // Extract text from PDF
     let text = extract_text(pdf_path)
