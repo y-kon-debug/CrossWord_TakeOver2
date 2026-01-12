@@ -41,8 +41,8 @@ pub async fn extract_texts_parallel(
     if !files.is_empty() {
         let pdf_futures: Vec<_> = files.into_iter()
             .map(|file: TempFile| {
-                let path = file.path().to_path_buf();
                 tokio::task::spawn_blocking(move || {
+                    let path = file.path().to_path_buf();
                     extract_from_pdf(&path)
                 })
             })
