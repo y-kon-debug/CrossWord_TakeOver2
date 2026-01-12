@@ -1,75 +1,169 @@
-import { Link } from 'react-router-dom'
-import { useState, useEffect } from 'react'
-import type { PuzzleListItem } from '../types/crossword'
-import { getAllPuzzles } from '../data/puzzles'
+import React, { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useCrosswordStore } from '../store/crosswordStore'
+import { FileUpload } from '../components/FileUpload/FileUpload'
+import { UrlInput } from '../components/UrlInput/UrlInput'
+import { validateInput, getErrorMessage, type APIError } from '../services/api'
 import '../styles/HomePage.css'
 
 function HomePage() {
-  const [puzzles, setPuzzles] = useState<PuzzleListItem[]>([])
-  const [loading, setLoading] = useState(true)
+  const navigate = useNavigate()
+  const {
+    puzzle,
+    isGenerating,
+    generationProgress,
+    generationStage,
+    generationError,
+    generatePuzzle,
+    clearGenerationState,
+  } = useCrosswordStore()
 
+  const [urls, setUrls] = useState<string[]>([''])
+  const [files, setFiles] = useState<File[]>([])
+  const [formError, setFormError] = useState<string | null>(null)
+
+  // 生成完了時の処理
   useEffect(() => {
-    // パズルデータを読み込む
-    const allPuzzles = getAllPuzzles()
+    if (!isGenerating && generationProgress === 100 && !generationError) {
+      const timer = setTimeout(() => {
+        navigate('/game/current')
+      }, 1500)
+      return () => clearTimeout(timer)
+    }
+  }, [isGenerating, generationProgress, generationError, navigate])
 
-    const puzzleList: PuzzleListItem[] = allPuzzles.map((puzzle) => ({
-      id: puzzle.id,
-      title: puzzle.title,
-      size: puzzle.size,
-      isCompleted: false,
-      progress: 0,
-    }))
+  // フォームの検証
+  const validateForm = (): boolean => {
+    try {
+      const filteredUrls = urls.filter(url => url.trim())
+      validateInput(filteredUrls, files)
+      setFormError(null)
+      return true
+    } catch (error) {
+      if (error instanceof Error) {
+        setFormError(error.message)
+      } else {
+        setFormError('入力内容に問題があります')
+      }
+      return false
+    }
+  }
 
-    setTimeout(() => {
-      setPuzzles(puzzleList)
-      setLoading(false)
-    }, 300)
-  }, [])
+  // フォーム送信
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
 
-  if (loading) {
-    return <div className="loading">読み込み中...</div>
+    if (!validateForm()) {
+      return
+    }
+
+    try {
+      const filteredUrls = urls.filter(url => url.trim())
+      await generatePuzzle(filteredUrls, files)
+    } catch (error) {
+      console.error('生成エラー:', error)
+      if (!(error instanceof APIError)) {
+        setFormError('予期しないエラーが発生しました。もう一度お試しください。')
+      }
+    }
   }
 
   return (
     <div className="page-container">
-      <div className="page-header"></div>
+      <header className="page-header">
+        <h1>クロスワード生成</h1>
+        <p>ウェブサイトやPDFからクロスワードパズルを作成します</p>
+      </header>
 
-      <div className="puzzle-list">
-        {puzzles.map((puzzle) => (
-          <div key={puzzle.id} className="puzzle-card">
-            <div className="puzzle-info">
-              <h2>{puzzle.title}</h2>
-              <div className="puzzle-meta">
-                <span className="size">
-                  {puzzle.size.width} × {puzzle.size.height}
-                </span>
-              </div>
-              {puzzle.progress !== undefined && puzzle.progress > 0 && (
-                <div className="progress">
-                  <div className="progress-bar">
-                    <div
-                      className="progress-fill"
-                      style={{ width: `${puzzle.progress}%` }}
-                    />
-                  </div>
-                  <span className="progress-text">{puzzle.progress}% 完了</span>
-                </div>
-              )}
-            </div>
+      <main className="main-content">
+        {/* 現在のパズルがある場合の表示 */}
+        {puzzle && !isGenerating && generationProgress !== 100 && (
+          <div className="current-puzzle">
+            <h2>生成済みパズル</h2>
+            <p>{puzzle.title} ({puzzle.size.width}×{puzzle.size.height})</p>
             <div className="puzzle-actions">
-              <Link to={`/game/${puzzle.id}`} className="play-button">
-                {puzzle.progress && puzzle.progress > 0 ? '続きから' : 'プレイ'}
-              </Link>
+              <button
+                onClick={() => navigate('/game/current')}
+                className="play-button"
+              >
+                プレイする
+              </button>
+              <button
+                onClick={() => clearGenerationState()}
+                className="new-puzzle-button"
+              >
+                新しく生成
+              </button>
             </div>
           </div>
-        ))}
-      </div>
+        )}
 
-      <div className="home-footer">
-        <Link to="/settings" className="settings-link">
-          設定
-        </Link>
-      </div>
+        {/* 生成完了時の表示 */}
+        {!isGenerating && generationProgress === 100 && !generationError && (
+          <div className="generation-complete">
+            <h2>✅ 生成完了!</h2>
+            <p>ゲームページに移動します...</p>
+          </div>
+        )}
+
+        {/* 生成進行中の表示 */}
+        {isGenerating && (
+          <div className="generation-progress">
+            <h2>生成中...</h2>
+            <div className="progress-bar">
+              <div
+                className="progress-fill"
+                style={{ width: `${generationProgress}%` }}
+              />
+            </div>
+            <p>{generationProgress}% - {generationStage}</p>
+            <button onClick={() => clearGenerationState()}>
+              キャンセル
+            </button>
+          </div>
+        )}
+
+        {/* メインフォーム（生成中でない場合のみ） */}
+        {!isGenerating && generationProgress !== 100 && (
+          <form onSubmit={handleSubmit} className="generation-form">
+            {/* エラー表示 */}
+            {(formError || generationError) && (
+              <div className="error-message">
+                {formError || generationError}
+              </div>
+            )}
+
+            {/* URL入力 */}
+            <UrlInput
+              urls={urls}
+              onChange={setUrls}
+              disabled={isGenerating}
+            />
+
+            {/* ファイルアップロード */}
+            <FileUpload
+              files={files}
+              onChange={setFiles}
+              disabled={isGenerating}
+            />
+
+            {/* 送信ボタン */}
+            <div className="submit-section">
+              <button
+                type="submit"
+                className="generate-button"
+                disabled={isGenerating}
+              >
+                クロスワードを生成
+              </button>
+            </div>
+          </form>
+        )}
+      </main>
+
+      <footer className="page-footer">
+        <a href="/settings">設定</a>
+      </footer>
     </div>
   )
 }

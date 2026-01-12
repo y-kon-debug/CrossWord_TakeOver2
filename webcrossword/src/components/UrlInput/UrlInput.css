@@ -1,0 +1,372 @@
+.url-input {
+  width: 100%;
+  margin-bottom: 1.5rem;
+}
+
+.url-input-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.url-input-header h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #333;
+}
+
+.url-input-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.url-count {
+  font-size: 0.9rem;
+  color: #666;
+  background: #f0f0f0;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+}
+
+.bulk-paste-button {
+  background: #3b82f6;
+  color: white;
+  border: none;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.bulk-paste-button:hover {
+  background: #2563eb;
+}
+
+.bulk-paste-button:disabled {
+  background: #d1d5db;
+  cursor: not-allowed;
+}
+
+/* エラー表示 */
+.url-input-errors {
+  margin-bottom: 1rem;
+}
+
+.error-message {
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #dc2626;
+  padding: 0.5rem 0.75rem;
+  border-radius: 4px;
+  font-size: 0.875rem;
+  margin-bottom: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.error-message:last-child {
+  margin-bottom: 0;
+}
+
+/* 一括貼り付けモーダル */
+.bulk-paste-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1rem;
+}
+
+.bulk-paste-content {
+  background: white;
+  border-radius: 8px;
+  padding: 1.5rem;
+  width: 100%;
+  max-width: 500px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.bulk-paste-content h4 {
+  margin: 0 0 0.5rem 0;
+  font-size: 1.25rem;
+  color: #333;
+}
+
+.bulk-paste-content p {
+  margin: 0 0 1rem 0;
+  color: #666;
+  font-size: 0.9rem;
+}
+
+.bulk-paste-textarea {
+  width: 100%;
+  min-height: 120px;
+  padding: 0.75rem;
+  border: 2px solid #e5e7eb;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-family: monospace;
+  resize: vertical;
+  margin-bottom: 1rem;
+}
+
+.bulk-paste-textarea:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+.bulk-paste-buttons {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+}
+
+.bulk-paste-apply, .bulk-paste-cancel {
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.bulk-paste-apply {
+  background: #10b981;
+  color: white;
+  border: none;
+}
+
+.bulk-paste-apply:hover {
+  background: #059669;
+}
+
+.bulk-paste-apply:disabled {
+  background: #d1d5db;
+  cursor: not-allowed;
+}
+
+.bulk-paste-cancel {
+  background: #f3f4f6;
+  color: #374151;
+  border: 1px solid #d1d5db;
+}
+
+.bulk-paste-cancel:hover {
+  background: #e5e7eb;
+}
+
+/* URL入力フィールド */
+.url-fields {
+  margin-bottom: 1rem;
+}
+
+.url-field-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.url-field-row:last-child {
+  margin-bottom: 0;
+}
+
+.url-field-number {
+  width: 2rem;
+  height: 2rem;
+  background: #f3f4f6;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #374151;
+  flex-shrink: 0;
+}
+
+.url-input-field {
+  flex: 1;
+  padding: 0.75rem;
+  border: 2px solid #e5e7eb;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  transition: border-color 0.2s ease;
+}
+
+.url-input-field:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+.url-input-field.invalid {
+  border-color: #f87171;
+  background: #fef2f2;
+}
+
+.url-input-field::placeholder {
+  color: #9ca3af;
+}
+
+.url-remove-button {
+  background: #f87171;
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 2rem;
+  height: 2rem;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease;
+  line-height: 1;
+}
+
+.url-remove-button:hover {
+  background: #ef4444;
+}
+
+.url-remove-button:disabled {
+  background: #d1d5db;
+  cursor: not-allowed;
+}
+
+/* URL追加セクション */
+.url-add-section {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.url-add-button {
+  background: #10b981;
+  color: white;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.url-add-button:hover {
+  background: #059669;
+}
+
+.url-add-button:disabled {
+  background: #d1d5db;
+  cursor: not-allowed;
+}
+
+.url-limit-message {
+  font-size: 0.875rem;
+  color: #f59e0b;
+  font-weight: 500;
+}
+
+/* 使用方法のヒント */
+.url-input-help {
+  background: #f8faff;
+  border: 1px solid #e1e8ff;
+  border-radius: 6px;
+  padding: 1rem;
+  font-size: 0.875rem;
+}
+
+.url-input-help p {
+  margin: 0 0 0.5rem 0;
+  color: #3b82f6;
+  font-weight: 600;
+}
+
+.url-input-help ul {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: #6b7280;
+}
+
+.url-input-help li {
+  margin-bottom: 0.25rem;
+}
+
+.url-input-help li:last-child {
+  margin-bottom: 0;
+}
+
+/* レスポンシブデザイン */
+@media (max-width: 640px) {
+  .url-input-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .url-input-actions {
+    align-self: flex-end;
+  }
+
+  .url-field-row {
+    gap: 0.5rem;
+  }
+
+  .url-field-number {
+    width: 1.5rem;
+    height: 1.5rem;
+    font-size: 0.75rem;
+  }
+
+  .url-remove-button {
+    width: 1.5rem;
+    height: 1.5rem;
+    font-size: 0.875rem;
+  }
+
+  .bulk-paste-modal {
+    padding: 0.5rem;
+  }
+
+  .bulk-paste-content {
+    padding: 1rem;
+  }
+
+  .url-add-section {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+}
+
+/* アクセシビリティ */
+.url-input-field:focus-visible,
+.bulk-paste-button:focus-visible,
+.url-add-button:focus-visible,
+.url-remove-button:focus-visible,
+.bulk-paste-apply:focus-visible,
+.bulk-paste-cancel:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+.bulk-paste-textarea:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}

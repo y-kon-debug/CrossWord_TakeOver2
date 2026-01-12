@@ -4,7 +4,6 @@ import { useCrosswordStore } from '../store/crosswordStore'
 import { CrosswordGrid } from '../components/CrosswordGrid/CrosswordGrid'
 import { CluePanel } from '../components/CluePanel/CluePanel'
 import { GameControls } from '../components/GameControls/GameControls'
-import { getPuzzleById } from '../data/puzzles'
 import '../styles/GamePage.css'
 
 function GamePage() {
@@ -20,17 +19,28 @@ function GamePage() {
       return
     }
 
-    const puzzleData = getPuzzleById(puzzleId)
+    // 特別なケース: "current" は現在生成されたパズル
+    if (puzzleId === 'current') {
+      if (!puzzle) {
+        // パズルがない場合はホームページに戻る
+        navigate('/')
+        return
+      }
+      // 保存された進行状況があれば読み込む
+      loadProgress(puzzle.id)
+      return
+    }
 
-    if (puzzleData) {
-      setPuzzle(puzzleData)
+    // 通常のパズルID: ストアの現在のパズルと一致するかチェック
+    if (puzzle && puzzle.id === puzzleId) {
       // 保存された進行状況があれば読み込む
       loadProgress(puzzleId)
     } else {
-      alert('パズルが見つかりません')
+      // 一致しないか、パズルがない場合
+      alert('パズルが見つかりません。新しいクロスワードを生成してください。')
       navigate('/')
     }
-  }, [puzzleId, navigate, setPuzzle, loadProgress])
+  }, [puzzleId, navigate, puzzle, setPuzzle, loadProgress])
 
   // タイマー
   useEffect(() => {

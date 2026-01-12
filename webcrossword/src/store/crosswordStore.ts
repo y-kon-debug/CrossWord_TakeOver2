@@ -8,6 +8,7 @@ import type {
   GameProgress,
   UserSettings,
 } from '../types/crossword'
+import { generateCrosswordWithRetry, type APIError } from '../services/api'
 
 interface CrosswordStore {
   // 現在のパズル
@@ -31,6 +32,12 @@ interface CrosswordStore {
   // 保存済み進行状況
   savedProgress: Record<string, GameProgress>;
 
+  // 生成関連の状態
+  isGenerating: boolean;
+  generationProgress: number;
+  generationStage: string;
+  generationError: string | null;
+
   // アクション
   setPuzzle: (puzzle: CrosswordPuzzle) => void;
   setCurrentCell: (x: number, y: number) => void;
@@ -44,6 +51,12 @@ interface CrosswordStore {
   loadProgress: (puzzleId: string) => void;
   resetGame: () => void;
   updateSettings: (settings: Partial<UserSettings>) => void;
+
+  // 生成関連のアクション
+  generatePuzzle: (urls: string[], files: File[]) => Promise<string>;
+  setGenerationProgress: (progress: number, stage?: string) => void;
+  setGenerationError: (error: string | null) => void;
+  clearGenerationState: () => void;
 }
 
 const initialInputState: InputState = {
@@ -75,6 +88,12 @@ export const useCrosswordStore = create<CrosswordStore>()(
       inputState: initialInputState,
       settings: defaultSettings,
       savedProgress: {},
+
+      // 生成関連の初期状態
+      isGenerating: false,
+      generationProgress: 0,
+      generationStage: '',
+      generationError: null,
 
       // パズルを設定
       setPuzzle: (puzzle) => {
@@ -253,6 +272,95 @@ export const useCrosswordStore = create<CrosswordStore>()(
       updateSettings: (newSettings) => {
         set({
           settings: { ...get().settings, ...newSettings },
+        })
+      },
+
+      // クロスワード生成
+      generatePuzzle: async (urls, files) => {
+        const state = get()
+
+        try {
+          // 生成開始
+          set({
+            isGenerating: true,
+            generationProgress: 0,
+            generationStage: '準備中...',
+            generationError: null,
+          })
+
+          // API呼び出し（進行状況コールバック付き）
+          const puzzle = await generateCrosswordWithRetry(
+            urls,
+            files,
+            (progress, stage) => {
+              state.setGenerationProgress(progress, stage)
+            }
+          )
+
+          // 生成されたパズルのIDを生成（タイムスタンプベース）
+          const puzzleId = `generated-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+
+          // パズルにIDとタイトルを設定
+          const puzzleWithId: CrosswordPuzzle = {
+            ...puzzle,
+            id: puzzleId,
+            title: puzzle.title || `生成されたクロスワード ${new Date().toLocaleString()}`,
+            createdAt: new Date().toISOString(),
+          }
+
+          // 生成完了
+          set({
+            isGenerating: false,
+            generationProgress: 100,
+            generationStage: '完了',
+            generationError: null,
+          })
+
+          // 生成されたパズルをすぐに設定
+          state.setPuzzle(puzzleWithId)
+
+          return puzzleId
+
+        } catch (error) {
+          const errorMessage = error instanceof APIError
+            ? error.message
+            : error instanceof Error
+              ? error.message
+              : '予期しないエラーが発生しました'
+
+          set({
+            isGenerating: false,
+            generationProgress: 0,
+            generationStage: '',
+            generationError: errorMessage,
+          })
+
+          throw error
+        }
+      },
+
+      // 生成進行状況を設定
+      setGenerationProgress: (progress, stage) => {
+        set({
+          generationProgress: Math.max(0, Math.min(100, progress)),
+          ...(stage !== undefined && { generationStage: stage }),
+        })
+      },
+
+      // 生成エラーを設定
+      setGenerationError: (error) => {
+        set({
+          generationError: error,
+        })
+      },
+
+      // 生成状態をクリア
+      clearGenerationState: () => {
+        set({
+          isGenerating: false,
+          generationProgress: 0,
+          generationStage: '',
+          generationError: null,
         })
       },
     }),
