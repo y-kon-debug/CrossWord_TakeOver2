@@ -159,7 +159,18 @@ impl MorphologicalWebAnalyzer {
 
                             // 重複チェック：同じ単語・読みのペアが既に存在しない場合のみ追加
                             if seen_words.insert(word_key) {
-                                tokens.push(Token::new(surface.to_string(), reading));
+                                // 位置情報を取得
+                                let char_range = token.range_char();
+                                let byte_range = token.range_byte();
+
+                                tokens.push(Token::new(
+                                    surface.to_string(),
+                                    reading,
+                                    char_range.start,
+                                    char_range.end,
+                                    byte_range.start,
+                                    byte_range.end
+                                ));
                             }
                         }
                     }
