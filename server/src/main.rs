@@ -1,6 +1,6 @@
 use axum::{Router, extract::DefaultBodyLimit, routing::post};
 use std::{env, sync::Arc};
-use tower_http::{cors::CorsLayer, limit::{RequestBodyLimit, RequestBodyLimitLayer}};
+use tower_http::cors::CorsLayer;
 
 use crate::handlers::crossword::generate_crossword_handler;
 
