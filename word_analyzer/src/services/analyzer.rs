@@ -1,5 +1,5 @@
 use anyhow::Result;
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::Arc;
 use vibrato::{Dictionary, Tokenizer};
 use crate::models::{Token};
@@ -132,8 +132,7 @@ impl MorphologicalWebAnalyzer {
         // 非同期ブロッキングタスクで実行
         tokio::task::spawn_blocking(move || {
             let mut worker = tokenizer.new_worker();
-            let mut seen_words: HashSet<(String, String)> = HashSet::new();
-            let mut tokens = Vec::new();
+            let mut word_tokens: HashMap<(String, String), Token> = HashMap::new();
 
             for line in text.lines() {
                 let trimmed_line = line.trim();
@@ -157,25 +156,41 @@ impl MorphologicalWebAnalyzer {
                             let reading = extract_katakana_reading(&feature, surface);
                             let word_key = (surface.to_string(), reading.clone());
 
-                            // 重複チェック：同じ単語・読みのペアが既に存在しない場合のみ追加
-                            if seen_words.insert(word_key) {
-                                // 位置情報を取得
-                                let char_range = token.range_char();
-                                let byte_range = token.range_byte();
+                            // 位置情報を取得
+                            let char_range = token.range_char();
+                            let byte_range = token.range_byte();
 
-                                tokens.push(Token::new(
+                            // 既に存在する場合は新しい位置を追加、新規の場合はトークンを作成
+                            if let Some(existing_token) = word_tokens.get_mut(&word_key) {
+                                // 既存の単語の場合、新しい位置を追加
+                                existing_token.add_position(
+                                    char_range.start,
+                                    char_range.end,
+                                    byte_range.start,
+                                    byte_range.end
+                                );
+                            } else {
+                                // 新しい単語の場合、トークンを作成
+                                let new_token = Token::new(
                                     surface.to_string(),
                                     reading,
                                     char_range.start,
                                     char_range.end,
                                     byte_range.start,
                                     byte_range.end
-                                ));
+                                );
+                                word_tokens.insert(word_key, new_token);
                             }
                         }
                     }
                 }
             }
+
+            // HashMapからVecに変換して返す
+            let tokens: Vec<Token> = word_tokens
+                .into_iter()
+                .map(|(_, token)| token)
+                .collect();
 
             Ok(tokens)
         })

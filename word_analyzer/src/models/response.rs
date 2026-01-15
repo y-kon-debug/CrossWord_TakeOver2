@@ -1,13 +1,30 @@
 use serde::Serialize;
 
 #[derive(Debug, Serialize, Clone)]
-pub struct Token {
-    pub word: String,
-    pub katakana: String,
+pub struct Position {
     pub char_start: usize,
     pub char_end: usize,
     pub byte_start: usize,
     pub byte_end: usize,
+}
+
+impl Position {
+    pub fn new(char_start: usize, char_end: usize, byte_start: usize, byte_end: usize) -> Self {
+        Self {
+            char_start,
+            char_end,
+            byte_start,
+            byte_end,
+        }
+    }
+}
+
+#[derive(Debug, Serialize, Clone)]
+pub struct Token {
+    pub word: String,
+    pub katakana: String,
+    pub positions: Vec<Position>,
+    pub count: usize,
 }
 
 impl Token {
@@ -15,11 +32,14 @@ impl Token {
         Self {
             word,
             katakana,
-            char_start,
-            char_end,
-            byte_start,
-            byte_end
+            positions: vec![Position::new(char_start, char_end, byte_start, byte_end)],
+            count: 1,
         }
+    }
+
+    pub fn add_position(&mut self, char_start: usize, char_end: usize, byte_start: usize, byte_end: usize) {
+        self.positions.push(Position::new(char_start, char_end, byte_start, byte_end));
+        self.count = self.positions.len();
     }
 }
 
