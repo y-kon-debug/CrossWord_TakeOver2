@@ -2,7 +2,7 @@ use anyhow::{anyhow, Result};
 use crossword_generator::beamsearch;
 use crossword_generator::CrosswordPuzzle;
 
-use crate::model::analyzer::Tokens;
+use crate::model::analyzer::RemoteTokens;
 
 /// Fixed parameters for crossword generation (as specified in requirements)
 const BEAM_WIDTH: usize = 10;
@@ -10,7 +10,7 @@ const BEAM_DEPTH: usize = 15;
 
 /// Generate crossword puzzle from tokens
 pub(crate) async fn generate_crossword(
-    tokens: Tokens,
+    tokens: RemoteTokens,
 ) -> Result<CrosswordPuzzle> {
     // Validate input - check if we have any tokens
     if tokens.tokens.is_empty() {

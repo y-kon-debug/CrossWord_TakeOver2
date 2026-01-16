@@ -7,17 +7,27 @@ pub(crate) struct TextRequest {
 }
 
 #[derive(Debug, Deserialize)]
-pub(crate) struct Token {
-    pub word: String,
-    pub katakana: String,
+pub(crate) struct RemotePosition {
+    pub char_start: usize,
+    pub char_end: usize,
+    pub byte_start: usize,
+    pub byte_end: usize,
 }
 
 #[derive(Debug, Deserialize)]
-pub(crate) struct Tokens {
-    pub tokens: Vec<Token>,
+pub(crate) struct RemoteToken {
+    pub word: String,
+    pub katakana: String,
+    pub positions: Vec<RemotePosition>,
+    pub count: usize,
 }
 
-impl Tokens {
+#[derive(Debug, Deserialize)]
+pub(crate) struct RemoteTokens {
+    pub tokens: Vec<RemoteToken>,
+}
+
+impl RemoteTokens {
     pub(crate) fn to_vec_pair(&self) -> (Vec<Vec<u8>>, Vec<String>) {
         let mut surface: Vec<String> = Vec::new();
         let mut reading: Vec<Vec<u8>> = Vec::new();
