@@ -8,7 +8,7 @@ use crate::models::request::TempFile;
 pub async fn extract_texts_parallel(
     urls: Vec<String>,
     files: Vec<TempFile>,
-) -> Result<String> {
+) -> Result<Vec<String>> {
     // TODO: Implement parallel text extraction
     // This is a placeholder that will be fully implemented shortly
 
@@ -73,13 +73,9 @@ pub async fn extract_texts_parallel(
         }
     }
 
-    // Validate that we extracted some content
     if extracted_texts.is_empty() {
-        return Err(crate::error::no_content_extracted_error());
+        Err(crate::error::no_content_extracted_error())
+    } else {
+        Ok(extracted_texts)
     }
-
-    // Combine all extracted texts
-    let combined_text = extracted_texts.join("\n\n");
-
-    Ok(combined_text)
 }

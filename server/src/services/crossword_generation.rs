@@ -1,8 +1,8 @@
 use anyhow::{anyhow, Result};
-use crossword_generator::beamsearch;
+use crossword_generator::{beamsearch, katakana_to_int};
 use crossword_generator::CrosswordPuzzle;
 
-use crate::model::analyzer::RemoteTokens;
+use crate::model::analyzer::Token;
 
 /// Fixed parameters for crossword generation (as specified in requirements)
 const BEAM_WIDTH: usize = 10;
@@ -10,15 +10,15 @@ const BEAM_DEPTH: usize = 15;
 
 /// Generate crossword puzzle from tokens
 pub(crate) async fn generate_crossword(
-    tokens: RemoteTokens,
+    tokens: Vec<Token>,
 ) -> Result<CrosswordPuzzle> {
     // Validate input - check if we have any tokens
-    if tokens.tokens.is_empty() {
+    if tokens.is_empty() {
         return Err(anyhow!("No tokens available for crossword generation"));
     }
 
     // Convert tokens to the format expected by crossword_generator
-    let (reading, surface) = tokens.to_vec_pair();
+    let (reading, surface) = to_vec_pair(tokens);
 
     // Validate that we have words to work with
     if reading.is_empty() || surface.is_empty() {
@@ -37,4 +37,18 @@ pub(crate) async fn generate_crossword(
     // let json_value: Value = serde_json::from_str(&json_string)?;
 
     Ok(crossword_board)
+}
+
+fn to_vec_pair(tokens: Vec<Token>) -> (Vec<Vec<u8>>, Vec<String>) {
+    let mut surface: Vec<String> = Vec::new();
+    let mut reading: Vec<Vec<u8>> = Vec::new();
+
+    tokens
+        .iter()
+        .for_each( |token| {
+            surface.push(token.word.to_string());
+            reading.push(katakana_to_int(&token.katakana));
+        });
+
+    (reading, surface)
 }
