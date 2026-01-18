@@ -124,7 +124,7 @@ async fn process_crossword_request(
         });
     let text_counts = analyzed_texts.len() as f64;
     
-    let tokens: Vec<Token> = analyzed_texts
+    let unfiltered_tokens: Vec<Token> = analyzed_texts
         .into_iter()
         .map(|remote_tokens| {
             remote_tokens.tokens
@@ -159,6 +159,31 @@ async fn process_crossword_request(
     //     println!{"{}({}): {}", token.word, token.katakana, token.importance};
     // }
     // println!("---Extracted Tokens---");
+    let n = unfiltered_tokens.len() as f64;
+    let mean: f64 = unfiltered_tokens.iter().map(|x| x.importance).sum();
+    let ss = unfiltered_tokens
+        .iter()
+        .map(|x| (x.importance - mean).powf(2.0) / n)
+        .sum::<f64>()
+        .sqrt();
+
+    let tokens: Vec<Token> = unfiltered_tokens
+        .into_iter()
+        .filter(|x| x.katakana.chars().count() >= 2)
+        .filter(|x| {
+            let d = (x.importance - mean) / ss + 50f64;
+            // 40f64 <= d && d <= 80f64
+            40f64 <= d
+        })
+        .collect();
+
+    println!("---Extracted Tokens---");
+    let mut debug_tokens = tokens.clone();
+    debug_tokens.sort_by(|a, b| a.importance.total_cmp(&b.importance));
+    for token in debug_tokens {
+        println!{"{}({}): {}", token.word, token.katakana, token.importance};
+    }
+    println!("---Extracted Tokens---");
     
     // Step 5: Generate crossword puzzle
     println!("Generating crossword puzzle...");
