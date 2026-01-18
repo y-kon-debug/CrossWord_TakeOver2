@@ -8,13 +8,19 @@ use crate::model::analyzer::Token;
 const BEAM_WIDTH: usize = 10;
 const BEAM_DEPTH: usize = 15;
 
-/// Generate crossword puzzle from tokens
+/// Generate crossword puzzle from tokens with contexts
 pub(crate) async fn generate_crossword(
     tokens: Vec<Token>,
+    contexts: Vec<String>,
 ) -> Result<CrosswordPuzzle> {
     // Validate input - check if we have any tokens
     if tokens.is_empty() {
         return Err(anyhow!("No tokens available for crossword generation"));
+    }
+
+    // Validate that contexts match tokens
+    if contexts.len() != tokens.len() {
+        return Err(anyhow!("Context count ({}) does not match token count ({})", contexts.len(), tokens.len()));
     }
 
     // Convert tokens to the format expected by crossword_generator
@@ -26,7 +32,7 @@ pub(crate) async fn generate_crossword(
     }
 
     // Run crossword generation with fixed parameters
-    let result = beamsearch(reading, surface, BEAM_WIDTH, BEAM_DEPTH);
+    let result = beamsearch(reading, surface, contexts, BEAM_WIDTH, BEAM_DEPTH);
 
     // Convert to JSON format (this calls OpenAI API internally)
     let crossword_board = result.to_json().await.map_err(|e| {

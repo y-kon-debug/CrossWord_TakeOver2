@@ -86,6 +86,7 @@ pub struct State {
     word_num: usize,
     words: Vec<Vec<u8>>,
     word_surfaces: Vec<String>,
+    contexts: Vec<String>,
     is_used_words: Vec<bool>,
     evaluated_score: ScoreT,
 }
@@ -93,7 +94,7 @@ pub struct State {
 #[allow(dead_code)]
 impl State {
     // コンストラクタ
-    fn new(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, init_word_index: Option<usize>) -> Self {
+    fn new(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, contexts: Vec<String>, init_word_index: Option<usize>) -> Self {
         let word_num = words.len();
         let mut state = Self {
             h: 0,
@@ -104,6 +105,7 @@ impl State {
             word_num,
             words,
             word_surfaces,
+            contexts,
             is_used_words: vec![false; word_num],
             evaluated_score: 0,
         };
@@ -537,7 +539,7 @@ impl State {
             let word_index = self.words.iter().position(|x| **x == reading_as_num.clone());
             let clue_text: String = match word_index {
                 Some(index) => {
-                    match generate_clue(&word, &self.word_surfaces[index]).await {
+                    match generate_clue(&word, &self.word_surfaces[index], &self.contexts[index]).await {
                         Ok(t) => t,
                         Err(e) => {
                             eprintln!{"{}", e};
@@ -613,17 +615,17 @@ impl Ord for State {
 }
 
 // ビームサーチ
-pub fn beamsearch(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, beam_width: usize, beam_depth: usize) -> State {
+pub fn beamsearch(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, contexts: Vec<String>, beam_width: usize, beam_depth: usize) -> State {
     let n = words.len();
     let mut pq = BinaryHeap::new();
 
     // 各単語を初期単語として状態を初期化
     for i in 0..n {
-        let s = State::new(words.clone(), word_surfaces.clone(), Some(i));
+        let s = State::new(words.clone(), word_surfaces.clone(), contexts.clone(), Some(i));
         pq.push(s);
     }
 
-    let mut ret = State::new(words, word_surfaces, None);
+    let mut ret = State::new(words, word_surfaces, contexts, None);
     for _depth in 0..beam_depth {
         // println!("ビームサーチ深度: {}/{}", depth + 1, beam_depth);
 

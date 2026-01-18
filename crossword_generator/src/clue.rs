@@ -8,7 +8,7 @@ use async_openai::{
     }
 };
 
-pub async fn generate_clue(word: &Word, word_surface: &str) -> Result<String, Box<dyn Error + 'static>> {
+pub async fn generate_clue(word: &Word, word_surface: &str, context: &str) -> Result<String, Box<dyn Error + 'static>> {
     let client = Client::new();
 
     let request = CreateChatCompletionRequestArgs::default()
@@ -17,18 +17,18 @@ pub async fn generate_clue(word: &Word, word_surface: &str) -> Result<String, Bo
         .model("o4-mini-2025-04-16")
         .messages([
             ChatCompletionRequestUserMessage::from(
-                "次に単語とその読みを与えます。この単語について、クロスワードパズルに利用するためのヒント文を作成してください。"
+                "次に単語とその読み、およびその単語が登場した周辺文章を与えます。周辺文章を参考にして、この単語について、クロスワードパズルに利用するためのヒント文を作成してください。"
             ).into(),
             ChatCompletionRequestAssistantMessage::from(
                 "クロスワードパズルのヒント文を作成するにあたって以下に注意してください\n".to_owned() +
                 "- ヒント文の中に元の単語を含めないこと\n" +
                 "- ヒント文は長すぎず短すぎず。50文字程度の長さがベスト\n" +
-                // "- ヒント文が短くなりそうな一般的な語彙については、例文などを鉤括弧で囲んでヒント文と共に示すこともできます\n" +
+                "- 周辺文章の内容を参考にして、単語の意味や使われ方をより具体的に表現すること\n" +
                 "- 返答はヒント文のみとすること。仮に質問があったとしても最も適当と思われる解釈でヒント文を作成すること"
             )
             .into(),
             ChatCompletionRequestUserMessage::from(
-                format!{"{}({})", word_surface, word.reading}
+                format!{"単語: {}({})\n周辺文章: {}", word_surface, word.reading, context}
             ).into(),
         ])
         .build()?;

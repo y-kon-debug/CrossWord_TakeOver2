@@ -97,8 +97,8 @@ async fn process_crossword_request(
     //     .filter(|x| !x.tokens.is_empty())
     //     .collect::<Vec<RemoteTokens>>();
     let mut analyzed_texts: Vec<RemoteTokens> = Vec::new();
-    for text in texts {
-        match analyze_text(&client, text).await {
+    for text in &texts {
+        match analyze_text(&client, text.clone()).await {
             Ok(remote_tokens) => analyzed_texts.push(remote_tokens),
             Err(_) => {},
         };
@@ -124,32 +124,32 @@ async fn process_crossword_request(
         });
     let text_counts = analyzed_texts.len() as f64;
     
-    let unfiltered_tokens: Vec<Token> = analyzed_texts
-        .into_iter()
-        .map(|remote_tokens| {
-            remote_tokens.tokens
-                .iter()
-                .map(|x| {
-                    let tf = x.count as f64 / remote_tokens.tokens.len() as f64;
-                    let idf = (text_counts / *document_frequency.get(&x.word).unwrap_or(&1u32) as f64).log2();
+    let mut unfiltered_tokens_with_text: Vec<(Token, String)> = Vec::new();
+    for (text, remote_tokens) in texts.iter().zip(analyzed_texts.iter()) {
+        for remote_token in &remote_tokens.tokens {
+            let tf = remote_token.count as f64 / remote_tokens.tokens.len() as f64;
+            let idf = (text_counts / *document_frequency.get(&remote_token.word).unwrap_or(&1u32) as f64).log2();
 
-                    let positions = x.positions
-                        .iter()
-                        .map(|x| Position{
-                            char_range: x.char_start..x.char_end,
-                            byte_range: x.byte_start..x.byte_end,
-                        })
-                        .collect();
-                    Token {
-                        word: x.word.clone(),
-                        katakana: x.katakana.clone(),
-                        importance: tf * idf,
-                        positions: positions,
-                    }
+            let positions = remote_token.positions
+                .iter()
+                .map(|x| Position{
+                    char_range: x.char_start..x.char_end,
+                    byte_range: x.byte_start..x.byte_end,
                 })
-                .collect::<Vec<Token>>()
-        })
-        .flatten()
+                .collect();
+            let token = Token {
+                word: remote_token.word.clone(),
+                katakana: remote_token.katakana.clone(),
+                importance: tf * idf,
+                positions: positions,
+            };
+            unfiltered_tokens_with_text.push((token, text.clone()));
+        }
+    }
+
+    let unfiltered_tokens: Vec<Token> = unfiltered_tokens_with_text
+        .iter()
+        .map(|(token, _)| token.clone())
         .collect();
 
     // println!("---Extracted Tokens---");
@@ -167,14 +167,19 @@ async fn process_crossword_request(
         .sum::<f64>()
         .sqrt();
 
-    let tokens: Vec<Token> = unfiltered_tokens
+    let filtered_tokens_with_text: Vec<(Token, String)> = unfiltered_tokens_with_text
         .into_iter()
-        .filter(|x| x.katakana.chars().count() >= 2)
-        .filter(|x| {
+        .filter(|(x, _)| x.katakana.chars().count() >= 2)
+        .filter(|(x, _)| {
             let d = (x.importance - mean) / ss + 50f64;
             // 40f64 <= d && d <= 80f64
             40f64 <= d
         })
+        .collect();
+
+    let tokens: Vec<Token> = filtered_tokens_with_text
+        .iter()
+        .map(|(token, _)| token.clone())
         .collect();
 
     println!("---Extracted Tokens---");
@@ -185,11 +190,61 @@ async fn process_crossword_request(
     }
     println!("---Extracted Tokens---");
     
-    // Step 5: Generate crossword puzzle
+    // Step 5: Extract context for each token
+    println!("Extracting context for tokens...");
+    let contexts = extract_contexts_for_tokens(&filtered_tokens_with_text);
+
+    // Step 6: Generate crossword puzzle
     println!("Generating crossword puzzle...");
-    let crossword_result = generate_crossword(tokens).await?;
+    let crossword_result = generate_crossword(tokens, contexts).await?;
 
     println!("Crossword generation completed successfully");
 
     Ok(crossword_result)
+}
+
+/// Extract surrounding context for each token from the original text
+/// Returns a vector of context strings with the same length as tokens
+fn extract_contexts_for_tokens(
+    tokens_with_text: &[(Token, String)],
+) -> Vec<String> {
+    const CONTEXT_RADIUS: usize = 75; // Characters before and after the word
+
+    tokens_with_text
+        .iter()
+        .map(|(token, text)| {
+            // Use the first position if multiple positions exist
+            if let Some(position) = token.positions.first() {
+                let char_start = position.char_range.start;
+                let char_end = position.char_range.end;
+
+                // Get characters before and after the target word
+                let chars: Vec<char> = text.chars().collect();
+                let text_len = chars.len();
+
+                // Calculate context boundaries
+                let context_start = char_start.saturating_sub(CONTEXT_RADIUS);
+                let context_end = std::cmp::min(char_end + CONTEXT_RADIUS, text_len);
+
+                // Extract context
+                if context_start < text_len && context_end <= text_len && context_start < context_end {
+                    let context_chars = &chars[context_start..context_end];
+                    let context = context_chars.iter().collect::<String>();
+
+                    // Clean up the context (remove extra whitespace)
+                    context.split_whitespace()
+                        .collect::<Vec<&str>>()
+                        .join(" ")
+                        .trim()
+                        .to_string()
+                } else {
+                    // Fallback: use word itself if context extraction fails
+                    token.word.clone()
+                }
+            } else {
+                // Fallback: use word itself if no positions available
+                token.word.clone()
+            }
+        })
+        .collect()
 }
