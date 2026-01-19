@@ -3,6 +3,7 @@ use std::cmp::{max, min};
 use std::collections::BinaryHeap;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 mod kana;
@@ -36,6 +37,26 @@ fn is_range<T: PartialOrd>(x: T, l: T, r: T) -> bool {
 
 fn is_range_2d<T: PartialOrd>(x: T, y: T, xl: T, yl: T, xr: T, yr: T) -> bool {
     is_range(x, xl, xr) && is_range(y, yl, yr)
+}
+
+// 共有単語データ構造体
+#[derive(Debug)]
+pub struct SharedWordData {
+    pub words: Vec<Vec<u8>>,
+    pub word_surfaces: Vec<String>,
+    pub contexts: Vec<String>,
+    pub importances: Vec<f64>,
+}
+
+impl SharedWordData {
+    pub fn new(
+        words: Vec<Vec<u8>>,
+        word_surfaces: Vec<String>,
+        contexts: Vec<String>,
+        importances: Vec<f64>,
+    ) -> Self {
+        Self { words, word_surfaces, contexts, importances }
+    }
 }
 
 // アクション構造体
@@ -77,27 +98,43 @@ impl Ord for Action {
 }
 
 // Stateクラス
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct State {
+    // Mutable fields (clone per state)
     h: usize,
     w: usize,
     state: Vec<Vec<u8>>,
     right: Vec<Vec<bool>>,
     down: Vec<Vec<bool>>,
     word_num: usize,
-    words: Vec<Vec<u8>>,
-    word_surfaces: Vec<String>,
-    contexts: Vec<String>,
-    importances: Vec<f64>,
     is_used_words: Vec<bool>,
     evaluated_score: ScoreT,
+
+    // Immutable shared data
+    shared_data: Arc<SharedWordData>,
+}
+
+impl Clone for State {
+    fn clone(&self) -> Self {
+        Self {
+            h: self.h,
+            w: self.w,
+            state: self.state.clone(),
+            right: self.right.clone(),
+            down: self.down.clone(),
+            word_num: self.word_num,
+            is_used_words: self.is_used_words.clone(),
+            evaluated_score: self.evaluated_score,
+            shared_data: Arc::clone(&self.shared_data), // Reference clone only
+        }
+    }
 }
 
 #[allow(dead_code)]
 impl State {
     // コンストラクタ
-    fn new(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, contexts: Vec<String>, importances: Vec<f64>, init_word_index: Option<usize>) -> Self {
-        let word_num = words.len();
+    fn new(shared_data: Arc<SharedWordData>, init_word_index: Option<usize>) -> Self {
+        let word_num = shared_data.words.len();
         let mut state = Self {
             h: 0,
             w: 0,
@@ -105,12 +142,9 @@ impl State {
             right: Vec::new(),
             down: Vec::new(),
             word_num,
-            words,
-            word_surfaces,
-            contexts,
-            importances,
             is_used_words: vec![false; word_num],
             evaluated_score: 0,
+            shared_data,
         };
 
         state.init_state(init_word_index);
@@ -150,7 +184,7 @@ impl State {
     // 単語を配置
     fn put_word(&mut self, word_index: usize, mut x: i32, mut y: i32, dir: Dir) {
         self.is_used_words[word_index] = true;
-        let word = self.words[word_index].clone(); // クローンして借用問題を回避
+        let word = self.shared_data.words[word_index].clone(); // クローンして借用問題を回避
         let word_len = word.len() as i32;
 
         let (dx, dy) = if dir == DOWN { (1, 0) } else { (0, 1) };
@@ -195,7 +229,7 @@ impl State {
     fn init_state(&mut self, init_word_index: Option<usize>) {
         let idx = init_word_index.unwrap_or_else(|| rand_int(0, self.word_num as i64 - 1) as usize);
 
-        let word_len = self.words[idx].len() as i32;
+        let word_len = self.shared_data.words[idx].len() as i32;
         self.is_used_words[idx] = true;
         self.expand_state(0, 0, 0, word_len + 1);
 
@@ -280,7 +314,7 @@ impl State {
 
     // 拡張タイル数をカウント
     fn count_expand_tile(&self, a: &Action) -> i32 {
-        let word_len = self.words[a.word_index].len() as i32;
+        let word_len = self.shared_data.words[a.word_index].len() as i32;
         let _dx = if a.dir == DOWN { 1 } else { 0 };
         let _dy = if a.dir == RIGHT { 1 } else { 0 };
 
@@ -301,14 +335,14 @@ impl State {
         ret += Action::OVERLAP_WEIGHT * oc2;
         ret += Action::EXPAND_STATE_WEIGHT * self.count_expand_tile(a) as ScoreT;
         // 重要度を評価に組み込む
-        let importance = self.importances[a.word_index] as ScoreT;
+        let importance = self.shared_data.importances[a.word_index] as ScoreT;
         ret += Action::IMPORTANCE_WEIGHT * importance;
         ret
     }
 
     // アクション作成
     fn make_action(&self, x: i32, y: i32, dir: Dir, word_index: usize) -> Action {
-        let overlap_count = self.get_overlap_count(&self.words[word_index], x, y, dir);
+        let overlap_count = self.get_overlap_count(&self.shared_data.words[word_index], x, y, dir);
         let mut action = Action {
             eval: 0,
             x,
@@ -328,7 +362,7 @@ impl State {
             if self.is_used_words[i] {
                 continue;
             }
-            let word_len = self.words[i].len() as i32;
+            let word_len = self.shared_data.words[i].len() as i32;
 
             for x in (-word_len - 5)..(self.h as i32) {
                 for y in (-word_len - 5)..(self.w as i32) {
@@ -389,7 +423,7 @@ impl State {
         let used_importance_sum: f64 = self.is_used_words
             .iter()
             .enumerate()
-            .filter_map(|(i, &used)| if used { Some(self.importances[i]) } else { None })
+            .filter_map(|(i, &used)| if used { Some(self.shared_data.importances[i]) } else { None })
             .sum();
 
         eval += cnt2 * overlap_weight;
@@ -551,10 +585,10 @@ impl State {
             let number = number_grid[word.start_position.y as usize][word.start_position.x as usize];
             
             let reading_as_num = katakana_to_int(&word.reading);
-            let word_index = self.words.iter().position(|x| **x == reading_as_num.clone());
+            let word_index = self.shared_data.words.iter().position(|x| **x == reading_as_num.clone());
             let clue_text: String = match word_index {
                 Some(index) => {
-                    match generate_clue(&word, &self.word_surfaces[index], &self.contexts[index]).await {
+                    match generate_clue(&word, &self.shared_data.word_surfaces[index], &self.shared_data.contexts[index]).await {
                         Ok(t) => t,
                         Err(e) => {
                             eprintln!{"{}", e};
@@ -634,13 +668,16 @@ pub fn beamsearch(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, contexts: Vec
     let n = words.len();
     let mut pq = BinaryHeap::new();
 
-    // 各単語を初期単語として状態を初期化
+    // Create shared data once
+    let shared_data = Arc::new(SharedWordData::new(words, word_surfaces, contexts, importances));
+
+    // Initialize states with shared reference (メモリ効率化)
     for i in 0..n {
-        let s = State::new(words.clone(), word_surfaces.clone(), contexts.clone(), importances.clone(), Some(i));
+        let s = State::new(Arc::clone(&shared_data), Some(i));
         pq.push(s);
     }
 
-    let mut ret = State::new(words, word_surfaces, contexts, importances, None);
+    let mut ret = State::new(Arc::clone(&shared_data), None);
     for _depth in 0..beam_depth {
         // println!("ビームサーチ深度: {}/{}", depth + 1, beam_depth);
 
