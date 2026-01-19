@@ -24,15 +24,15 @@ pub(crate) async fn generate_crossword(
     }
 
     // Convert tokens to the format expected by crossword_generator
-    let (reading, surface) = to_vec_pair(tokens);
+    let (reading, surface, importances) = to_vec_triple(tokens);
 
     // Validate that we have words to work with
-    if reading.is_empty() || surface.is_empty() {
+    if reading.is_empty() || surface.is_empty() || importances.is_empty() {
         return Err(anyhow!("No valid words available for crossword generation"));
     }
 
     // Run crossword generation with fixed parameters
-    let result = beamsearch(reading, surface, contexts, BEAM_WIDTH, BEAM_DEPTH);
+    let result = beamsearch(reading, surface, contexts, importances, BEAM_WIDTH, BEAM_DEPTH);
 
     // Convert to JSON format (this calls OpenAI API internally)
     let crossword_board = result.to_json().await.map_err(|e| {
@@ -45,16 +45,18 @@ pub(crate) async fn generate_crossword(
     Ok(crossword_board)
 }
 
-fn to_vec_pair(tokens: Vec<Token>) -> (Vec<Vec<u8>>, Vec<String>) {
+fn to_vec_triple(tokens: Vec<Token>) -> (Vec<Vec<u8>>, Vec<String>, Vec<f64>) {
     let mut surface: Vec<String> = Vec::new();
     let mut reading: Vec<Vec<u8>> = Vec::new();
+    let mut importances: Vec<f64> = Vec::new();
 
     tokens
         .iter()
         .for_each( |token| {
             surface.push(token.word.to_string());
             reading.push(katakana_to_int(&token.katakana));
+            importances.push(token.importance);
         });
 
-    (reading, surface)
+    (reading, surface, importances)
 }

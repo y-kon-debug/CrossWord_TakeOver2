@@ -52,6 +52,7 @@ struct Action {
 impl Action {
     const OVERLAP_WEIGHT: ScoreT = 1000;
     const EXPAND_STATE_WEIGHT: ScoreT = -50;
+    const IMPORTANCE_WEIGHT: ScoreT = 100;
     // const CHAR_WEIGHT: ScoreT = 3;
 }
 
@@ -87,6 +88,7 @@ pub struct State {
     words: Vec<Vec<u8>>,
     word_surfaces: Vec<String>,
     contexts: Vec<String>,
+    importances: Vec<f64>,
     is_used_words: Vec<bool>,
     evaluated_score: ScoreT,
 }
@@ -94,7 +96,7 @@ pub struct State {
 #[allow(dead_code)]
 impl State {
     // コンストラクタ
-    fn new(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, contexts: Vec<String>, init_word_index: Option<usize>) -> Self {
+    fn new(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, contexts: Vec<String>, importances: Vec<f64>, init_word_index: Option<usize>) -> Self {
         let word_num = words.len();
         let mut state = Self {
             h: 0,
@@ -106,6 +108,7 @@ impl State {
             words,
             word_surfaces,
             contexts,
+            importances,
             is_used_words: vec![false; word_num],
             evaluated_score: 0,
         };
@@ -297,6 +300,9 @@ impl State {
         let oc2 = oc * oc;
         ret += Action::OVERLAP_WEIGHT * oc2;
         ret += Action::EXPAND_STATE_WEIGHT * self.count_expand_tile(a) as ScoreT;
+        // 重要度を評価に組み込む
+        let importance = self.importances[a.word_index] as ScoreT;
+        ret += Action::IMPORTANCE_WEIGHT * importance;
         ret
     }
 
@@ -363,6 +369,7 @@ impl State {
     fn evaluate(&mut self) -> ScoreT {
         let mut eval = 0;
         let overlap_weight = 1000;
+        let importance_weight = 100;
         let mut cnt2 = 0;
         let mut white = 0;
 
@@ -378,8 +385,16 @@ impl State {
             }
         }
 
+        // 使用済み単語の重要度の合計を計算
+        let used_importance_sum: f64 = self.is_used_words
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &used)| if used { Some(self.importances[i]) } else { None })
+            .sum();
+
         eval += cnt2 * overlap_weight;
         eval = eval + ((eval as f64) * (white as f64 / (self.h * self.w) as f64)) as ScoreT;
+        eval += (importance_weight as f64 * used_importance_sum) as ScoreT;
 
         self.evaluated_score = eval;
         eval
@@ -615,17 +630,17 @@ impl Ord for State {
 }
 
 // ビームサーチ
-pub fn beamsearch(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, contexts: Vec<String>, beam_width: usize, beam_depth: usize) -> State {
+pub fn beamsearch(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, contexts: Vec<String>, importances: Vec<f64>, beam_width: usize, beam_depth: usize) -> State {
     let n = words.len();
     let mut pq = BinaryHeap::new();
 
     // 各単語を初期単語として状態を初期化
     for i in 0..n {
-        let s = State::new(words.clone(), word_surfaces.clone(), contexts.clone(), Some(i));
+        let s = State::new(words.clone(), word_surfaces.clone(), contexts.clone(), importances.clone(), Some(i));
         pq.push(s);
     }
 
-    let mut ret = State::new(words, word_surfaces, contexts, None);
+    let mut ret = State::new(words, word_surfaces, contexts, importances, None);
     for _depth in 0..beam_depth {
         // println!("ビームサーチ深度: {}/{}", depth + 1, beam_depth);
 
