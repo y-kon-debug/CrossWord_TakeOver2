@@ -72,8 +72,13 @@ struct Action {
 
 impl Action {
     const OVERLAP_WEIGHT: ScoreT = 1000;
-    const EXPAND_STATE_WEIGHT: ScoreT = -50;
+    const EXPAND_STATE_WEIGHT: ScoreT = -20;  // 緩和: -50 → -20 (60%削減)
     const IMPORTANCE_WEIGHT: ScoreT = 100;
+    const SIZE_BONUS_WEIGHT: ScoreT = 100;     // 新規: 盤面サイズボーナス重み
+    const DENSITY_BONUS_WEIGHT: ScoreT = 50;  // 新規: 密度ボーナス重み
+    const WORD_LENGTH_WEIGHT: ScoreT = 100; // 1文字につき100点
+    const LAST_N_PENALTY: ScoreT = -500;
+    const KATAKANA_N: u8 = 46;
     // const CHAR_WEIGHT: ScoreT = 3;
 }
 
@@ -337,6 +342,16 @@ impl State {
         // 重要度を評価に組み込む
         let importance = self.shared_data.importances[a.word_index] as ScoreT;
         ret += Action::IMPORTANCE_WEIGHT * importance;
+
+        let word_len = self.shared_data.words[a.word_index].len();
+        if word_len >= 3 {
+            ret += (word_len * word_len) as ScoreT * Action::WORD_LENGTH_WEIGHT;
+        }
+
+        // 末尾が「ん」である単語を使おうとするとペナルティ (拡張できなくなるので)
+        if self.shared_data.words[a.word_index].last().unwrap_or(&Action::KATAKANA_N) == &Action::KATAKANA_N {
+            ret -= Action::LAST_N_PENALTY;
+        }
         ret
     }
 
@@ -427,7 +442,20 @@ impl State {
             .sum();
 
         eval += cnt2 * overlap_weight;
-        eval = eval + ((eval as f64) * (white as f64 / (self.h * self.w) as f64)) as ScoreT;
+
+        // 白セル率ボーナス → 白セル密度ボーナス
+        // let density_bonus = (white as f64 * Action::DENSITY_BONUS_WEIGHT as f64) as ScoreT;
+        // eval += density_bonus;
+
+        // 使用単語数ボーナス
+        let used_word_count = self.is_used_words.iter().filter(|&&used| used).count();
+        let word_count_bonus = (used_word_count as f64 * 200.0) as ScoreT; // 単語1個につき200点
+        eval += word_count_bonus;
+
+        // 盤面サイズボーナス
+        let size_bonus = if used_word_count > 0 { ((self.h * self.w) as f64 * Action::SIZE_BONUS_WEIGHT as f64) as ScoreT } else { 0 as ScoreT };
+        eval += size_bonus;
+
         eval += (importance_weight as f64 * used_importance_sum) as ScoreT;
 
         self.evaluated_score = eval;
@@ -437,6 +465,7 @@ impl State {
     // 上位x個の状態を生成
     fn best_x_state(&self, x: usize) -> Vec<State> {
         let mut actions = self.get_actions();
+        // println!{"get_action: {}", actions.len()};
         actions.sort_by(|a, b| b.eval.cmp(&a.eval));
 
         let mut ret = Vec::new();
@@ -455,7 +484,7 @@ impl State {
         for i in 0..self.h {
             for j in 0..self.w {
                 if self.state[i][j] == 0 {
-                    print!("　");
+                    print!("⬛️");
                 } else {
                     print!("{}", int_to_katakana(&[self.state[i][j]]));
                 }
@@ -679,12 +708,14 @@ pub fn beamsearch(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, contexts: Vec
 
     let mut ret = State::new(Arc::clone(&shared_data), None);
     for _depth in 0..beam_depth {
-        // println!("ビームサーチ深度: {}/{}", depth + 1, beam_depth);
+        println!("ビームサーチ深度: {}/{}", _depth + 1, beam_depth);
 
         let mut npq = BinaryHeap::new();
         for _j in 0..beam_width {
             if let Some(current) = pq.pop() {
-                let next_states = current.best_x_state(5);
+                println!{"Search from..."};
+                current.print_katakana();
+                let next_states = current.best_x_state(8); // 5→8に拡張（60%増加）
                 for s in next_states {
                     if s.get_evaluated_score() > ret.get_evaluated_score() {
                         ret = s.clone();
@@ -697,10 +728,10 @@ pub fn beamsearch(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, contexts: Vec
         }
         pq = npq;
 
-        // // 進行状況を表示
-        // if let Some(best_current) = pq.peek() {
-        //     println!("  現在の最高評価値: {}", best_current.get_evaluated_score());
-        // }
+        // 進行状況を表示
+        if let Some(best_current) = pq.peek() {
+            println!("  現在の最高評価値: {}", best_current.get_evaluated_score());
+        }
     }
     ret
 }
