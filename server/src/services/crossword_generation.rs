@@ -53,9 +53,12 @@ fn to_vec_triple(tokens: Vec<Token>) -> (Vec<Vec<u8>>, Vec<String>, Vec<f64>) {
     tokens
         .iter()
         .for_each( |token| {
-            surface.push(token.word.to_string());
-            reading.push(katakana_to_int(&token.katakana));
-            importances.push(token.importance);
+            let katakana = katakana_to_int(&token.katakana);
+            if !katakana.is_empty() {
+                surface.push(token.word.to_string());
+                reading.push(katakana_to_int(&token.katakana));
+                importances.push(token.importance);
+            }
         });
 
     (reading, surface, importances)
