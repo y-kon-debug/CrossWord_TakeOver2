@@ -8,7 +8,7 @@ import type {
   GameProgress,
   UserSettings,
 } from '../types/crossword'
-import { generateCrosswordWithRetry, type APIError } from '../services/api'
+import { generateCrossword, type APIError } from '../services/api'
 
 interface CrosswordStore {
   // 現在のパズル
@@ -289,7 +289,7 @@ export const useCrosswordStore = create<CrosswordStore>()(
           })
 
           // API呼び出し（進行状況コールバック付き）
-          const puzzle = await generateCrosswordWithRetry(
+          const puzzle = await generateCrossword(
             urls,
             files,
             (progress, stage) => {
