@@ -11,6 +11,8 @@ use async_openai::{
 pub async fn generate_clue(word: &Word, word_surface: &str, context: &str) -> Result<String, Box<dyn Error + 'static>> {
     let client = Client::new();
 
+    println!{"crossword_generator: generating clue for {}({})", word_surface, word.reading};
+
     let request = CreateChatCompletionRequestArgs::default()
         .max_completion_tokens(4096u32)
         .reasoning_effort(ReasoningEffort::Medium)

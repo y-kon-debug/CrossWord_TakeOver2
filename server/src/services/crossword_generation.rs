@@ -3,6 +3,7 @@ use crossword_generator::{beamsearch, katakana_to_int};
 use crossword_generator::CrosswordPuzzle;
 
 use crate::model::analyzer::Token;
+use crate::models::progress::ProgressTracker;
 
 /// Fixed parameters for crossword generation (as specified in requirements)
 const BEAM_WIDTH: usize = 10;
@@ -12,9 +13,11 @@ const BEAM_DEPTH: usize = 15;
 pub(crate) async fn generate_crossword(
     tokens: Vec<Token>,
     contexts: Vec<String>,
+    progress: &ProgressTracker,
 ) -> Result<CrosswordPuzzle> {
     // Validate input - check if we have any tokens
     if tokens.is_empty() {
+        println!{"No tokens available for crossword generation"}
         return Err(anyhow!("No tokens available for crossword generation"));
     }
 
@@ -31,14 +34,16 @@ pub(crate) async fn generate_crossword(
         return Err(anyhow!("No valid words available for crossword generation"));
     }
 
+    progress.update("board_generation", "Generating crossword layout...");
     // Run crossword generation with fixed parameters
     let result = beamsearch(reading, surface, contexts, importances, BEAM_WIDTH, BEAM_DEPTH);
 
     // Convert to JSON format (this calls OpenAI API internally)
+    progress.update("clue_generation", "Generating clues...");
     let crossword_board = result.to_json().await.map_err(|e| {
         anyhow!("Crossword JSON generation failed: {}", e)
     })?;
-
+    // progress.complete_with_result(crossword_board);
     // Parse the JSON string to Value for response handling
     // let json_value: Value = serde_json::from_str(&json_string)?;
 

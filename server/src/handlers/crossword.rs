@@ -8,21 +8,36 @@ use crossword_generator::CrosswordPuzzle;
 use std::{collections::HashMap, sync::Arc};
 
 use crate::{
-    error::error_to_response, model::analyzer::{Position, RemoteTokens, Token}, models::{request::ParsedRequest, response::CrosswordResponse}, services::{crossword_generation::generate_crossword, text_extraction::extract_texts_parallel, word_analyzer_client::analyze_text}, utils::{file_handling::save_temp_file, validation::validate_request}
+    error::error_to_response,
+    model::analyzer::{Position, RemoteTokens, Token},
+    models::{
+        request::ParsedRequest,
+        response::SessionResponse,
+        progress::{ProgressTracker, ProgressSessions}
+    },
+    handlers::sse::cleanup_session,
+    services::{crossword_generation::generate_crossword, text_extraction::extract_texts_parallel, word_analyzer_client::analyze_text},
+    utils::{file_handling::save_temp_file, validation::validate_request}
 };
+
+#[derive(Clone)]
+pub struct AppState {
+    pub client: Arc<reqwest::Client>,
+    pub progress_sessions: ProgressSessions,
+}
 
 #[axum::debug_handler]
 /// Main endpoint handler for crossword generation
 /// Accepts multipart/form-data with URLs and PDF files
+/// Returns session_id immediately and processes in background
 pub async fn generate_crossword_handler(
-    State(client): State<Arc<reqwest::Client>>,
+    State(app_state): State<AppState>,
     multipart: Multipart,
-) -> Result<Json<CrosswordResponse>, (StatusCode, String)> {
-    match process_crossword_request(client, multipart).await {
-        Ok(result) => {
-            let response = CrosswordResponse::new(result);
+) -> Result<Json<SessionResponse>, (StatusCode, String)> {
+    match create_session_and_spawn_task(app_state, multipart).await {
+        Ok(session_id) => {
+            let response = SessionResponse::processing(session_id);
             Ok(Json(response))
-            // Ok(Json(res))
         },
         Err(error) => {
             let e = error_to_response(error);
@@ -31,11 +46,88 @@ pub async fn generate_crossword_handler(
     }
 }
 
-/// Process the crossword generation request
-async fn process_crossword_request(
+/// Create session and spawn background task for crossword generation
+async fn create_session_and_spawn_task(
+    app_state: AppState,
+    multipart: Multipart,
+) -> Result<String> {
+    // Create progress tracker
+    let (progress_tracker, _receiver) = ProgressTracker::new();
+    let session_id = progress_tracker.session_id.clone();
+
+    // Store session for SSE endpoint
+    {
+        let mut sessions_write = app_state.progress_sessions.write().await;
+        sessions_write.insert(session_id.clone(), progress_tracker.get_sender());
+    }
+
+    // Spawn background task for processing
+    let app_state_clone = app_state.clone();
+    let session_id_clone = session_id.clone();
+    tokio::spawn(async move {
+        // Process with progress tracking
+        let client = app_state_clone.client.clone();
+        let result = process_crossword_request_internal(client, multipart, &progress_tracker).await;
+
+        // Send result via SSE
+        match result {
+            Ok(puzzle) => {
+                progress_tracker.complete_with_result(puzzle);
+            }
+            Err(error) => {
+                progress_tracker.error_occurred(&error.to_string());
+            }
+        }
+
+        // Delayed cleanup (30 seconds after completion)
+        tokio::time::sleep(tokio::time::Duration::from_secs(30)).await;
+        cleanup_session(&app_state_clone, &session_id_clone).await;
+    });
+
+    Ok(session_id)
+}
+
+// /// Process the crossword generation request with progress tracking
+// async fn process_crossword_request_with_progress(
+//     app_state: AppState,
+//     multipart: Multipart,
+//     progress_tracker: &ProgressTracker,
+// ) -> Result<(CrosswordPuzzle, String)> {
+//     // Create progress tracker
+//     // let (progress_tracker, _receiver) = ProgressTracker::new();
+//     let session_id = progress_tracker.session_id.clone();
+
+//     // Store session for SSE endpoint
+//     {
+//         let mut sessions_write = app_state.progress_sessions.write().await;
+//         sessions_write.insert(session_id.clone(), progress_tracker.get_sender());
+//     }
+
+//     // Process with progress tracking
+//     let client = app_state.client.clone();
+//     let result = process_crossword_request_internal(client, multipart, &progress_tracker).await;
+
+//     // Clean up session
+//     cleanup_session(&app_state, &session_id).await;
+
+//     match result {
+//         Ok(puzzle) => Ok((puzzle, session_id)),
+//         Err(error) => Err(error),
+//     }
+// }
+
+/// Internal processing function with progress updates
+async fn process_crossword_request_internal(
     client: Arc<reqwest::Client>,
     mut multipart: Multipart,
+    progress: &ProgressTracker,
 ) -> Result<CrosswordPuzzle> {
+    // 早期プログレス更新（SSE接続確認用）
+    progress.update("initializing", "Processing started...");
+    tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
+
+    progress.update("parsing", "Processing request...");
+
     // Step 1: Parse multipart data
     let mut request = ParsedRequest::new();
 
@@ -69,6 +161,7 @@ async fn process_crossword_request(
     validate_request(&request.urls, &request.files)?;
 
     // Step 3: Extract text from all sources in parallel
+    progress.update("text_extraction", "Extracting text from files...");
     println!("Extracting text from {} URLs and {} files", request.urls.len(), request.files.len());
     let texts = extract_texts_parallel(request.urls, request.files).await
         ?.iter()
@@ -82,6 +175,7 @@ async fn process_crossword_request(
     }
 
     // Step 4: Send to word_analyzer for tokenization
+    progress.update("word_analysis", "Analyzing words...");
     // let analyze_futures: Vec<_> = texts.into_iter()
     //     .map(|x| {
     //         tokio::task::spawn_blocking(|| analyze_text(&client, x))
@@ -107,6 +201,9 @@ async fn process_crossword_request(
     if analyzed_texts.is_empty() {
         return Err(anyhow!("word_analyzer returned no tokens for crossword generation"));
     }
+
+    // TF-IDF計算開始
+    progress.update("word_analysis_tfidf", "Calculating TF-IDF scores...");
 
     // TODO: tf-idf and convert to Tokens from RemoteTokens
     // tf = 対象単語の出現回数 / 文章内の総単語数
@@ -167,6 +264,9 @@ async fn process_crossword_request(
         .sum::<f64>()
         .sqrt();
 
+    // トークンフィルタリング開始
+    progress.update("word_analysis_filtering", "Filtering tokens...");
+
     let filtered_tokens_with_text: Vec<(Token, String)> = unfiltered_tokens_with_text
         .into_iter()
         .filter(|(x, _)| x.katakana.chars().count() >= 2)
@@ -186,22 +286,24 @@ async fn process_crossword_request(
         .map(|(token, _)| token.clone())
         .collect();
 
-    println!("---Extracted Tokens---");
-    let mut debug_tokens = tokens.clone();
-    debug_tokens.sort_by(|a, b| a.importance.total_cmp(&b.importance));
-    for token in debug_tokens {
-        println!{"{}({}): {}", token.word, token.katakana, token.importance};
-    }
-    println!("---Extracted Tokens---");
-    
+    // println!("---Extracted Tokens---");
+    // let mut debug_tokens = tokens.clone();
+    // debug_tokens.sort_by(|a, b| a.importance.total_cmp(&b.importance));
+    // for token in debug_tokens {
+    //     println!{"{}({}): {}", token.word, token.katakana, token.importance};
+    // }
+    // println!("---Extracted Tokens---");
+
     // Step 5: Extract context for each token
+    progress.update("word_analysis_context", "Extracting context...");
     println!("Extracting context for tokens...");
     let contexts = extract_contexts_for_tokens(&filtered_tokens_with_text);
 
     // Step 6: Generate crossword puzzle
     println!("Generating crossword puzzle...");
-    let crossword_result = generate_crossword(tokens, contexts).await?;
+    let crossword_result = generate_crossword(tokens, contexts, progress).await?;
 
+    // progress.complete_with_result(crossword_result);
     println!("Crossword generation completed successfully");
 
     Ok(crossword_result)

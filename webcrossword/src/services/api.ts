@@ -1,12 +1,19 @@
 import type { CrosswordPuzzle } from '../types/crossword'
 
 // API設定
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:12000'
-const API_TIMEOUT = 300000 // 5分（クロスワード生成は時間がかかる可能性があるため）
+const API_BASE_URL = (import.meta as any).env.VITE_API_BASE_URL || 'http://localhost:12000'
+const API_TIMEOUT = 600000 // 10分（クロスワード生成は時間がかかる可能性があるため）
 
 // APIレスポンス型
 export interface GenerateCrosswordResponse {
   crossword: CrosswordPuzzle
+  session_id: string
+}
+
+// セッション開始レスポンス型
+export interface SessionResponse {
+  session_id: string
+  status: string
 }
 
 // APIエラー型
@@ -98,6 +105,15 @@ export interface ProgressCallback {
   (progress: number, stage: string): void
 }
 
+// SSE進行状況更新型
+export interface ProgressUpdate {
+  session_id: string;
+  stage: string;
+  message: string;
+  timestamp: number;
+  crossword?: CrosswordPuzzle; // completed時のみ設定
+}
+
 // XMLHttpRequestを使用したアップロード（進行状況追跡付き）
 const fetchWithProgress = (
   url: string,
@@ -147,59 +163,146 @@ const fetchWithProgress = (
   })
 }
 
+// SSE進行状況追跡関数
+
 // メインのクロスワード生成API関数
+// セッション開始（軽量なレスポンスを即座に取得）
+async function startCrosswordGeneration(
+  urls: string[],
+  files: File[],
+  onProgress?: ProgressCallback
+): Promise<SessionResponse> {
+  // 入力バリデーション
+  validateInput(urls, files)
+
+  console.log('generateCrossword: 生成準備中')
+  onProgress?.(0, '生成準備中...')
+
+  // FormData作成
+  const formData = createFormData(urls, files)
+
+  console.log('generateCrossword: API呼び出し開始')
+  // API呼び出し（セッション開始）
+  const response = await fetchWithProgress(
+    `${API_BASE_URL}/generate-crossword`,
+    formData,
+    onProgress
+  )
+
+  console.log('generateCrossword: セッションレスポンス受信')
+
+  if (!response.ok) {
+    let errorMessage = 'サーバーエラーが発生しました'
+
+    try {
+      const errorResponse = await response.json()
+      if (errorResponse.error) {
+        errorMessage = errorResponse.error
+      }
+    } catch {
+      // JSON解析エラーは無視（デフォルトメッセージを使用）
+      console.log('セッション開始: JSON Parse Error')
+    }
+
+    throw new APIError(errorMessage, response.status)
+  }
+
+  return await response.json()
+}
+
+// ステージに基づいて進行状況を計算
+function mapStageToProgress(stage: string): number {
+  switch (stage) {
+    case 'initializing':
+      return 32
+    case 'parsing':
+      return 35
+    case 'text_extraction':
+      return 40
+    case 'word_analysis':
+      return 45
+    case 'word_analysis_tfidf':
+      return 48
+    case 'word_analysis_filtering':
+      return 50
+    case 'word_analysis_context':
+      return 52
+    case 'board_generation':
+      return 60
+    case 'clue_generation':
+      return 80
+    case 'completed':
+      return 100
+    default:
+      return 50 // デフォルト値
+  }
+}
+
+// SSE経由で進行状況を追跡し、最終結果を取得
+async function trackProgressAndGetResult(
+  sessionId: string,
+  onProgress?: ProgressCallback
+): Promise<CrosswordPuzzle> {
+  return new Promise((resolve, reject) => {
+    const eventSource = new EventSource(
+      `${API_BASE_URL}/progress?session_id=${encodeURIComponent(sessionId)}`
+    )
+
+    console.log('SSE接続開始:', sessionId)
+
+    eventSource.onmessage = (event) => {
+      try {
+        const update: ProgressUpdate = JSON.parse(event.data)
+        console.log('SSE受信:', update)
+
+        // プログレス更新
+        const progress = mapStageToProgress(update.stage)
+        onProgress?.(progress, update.message)
+
+        // 完了時の処理
+        if (update.stage === 'completed' && update.crossword) {
+          console.log('クロスワード生成完了')
+          eventSource.close()
+          resolve(update.crossword)
+        } else if (update.stage === 'error') {
+          console.log('クロスワード生成エラー:', update.message)
+          eventSource.close()
+          reject(new APIError(update.message, 500))
+        }
+      } catch (error) {
+        console.warn('SSE メッセージの解析に失敗:', error)
+      }
+    }
+
+    eventSource.onerror = (error) => {
+      console.warn('SSE接続エラー:', error)
+      eventSource.close()
+      reject(new APIError('SSE接続に失敗しました', 500))
+    }
+
+    // タイムアウト設定
+    setTimeout(() => {
+      eventSource.close()
+      reject(new APIError('クロスワード生成がタイムアウトしました', 408))
+    }, API_TIMEOUT)
+  })
+}
+
+// メインのクロスワード生成関数
 export const generateCrossword = async (
   urls: string[],
   files: File[],
   onProgress?: ProgressCallback
 ): Promise<CrosswordPuzzle> => {
   try {
-    // 入力バリデーション
-    validateInput(urls, files)
+    // 1. セッション開始API呼び出し
+    const sessionResponse = await startCrosswordGeneration(urls, files, onProgress)
 
-    // 進行状況: 準備完了
-    onProgress?.(0, '生成準備中...')
+    console.log('セッション開始完了:', sessionResponse.session_id)
+    onProgress?.(35, 'サーバーで処理中...')
 
-    // FormData作成
-    const formData = createFormData(urls, files)
-
-    // API呼び出し
-    const response = await fetchWithProgress(
-      `${API_BASE_URL}/generate-crossword`,
-      formData,
-      onProgress
-    )
-
-    // アップロード完了後の進行状況更新
-    onProgress?.(35, 'テキスト抽出中...')
-
-    // レスポンス処理
-    if (!response.ok) {
-      let errorMessage = 'サーバーエラーが発生しました'
-
-      try {
-        const errorResponse = await response.json()
-        if (errorResponse.error) {
-          errorMessage = errorResponse.error
-        }
-      } catch {
-        // JSON解析エラーは無視（デフォルトメッセージを使用）
-      }
-
-      throw new APIError(errorMessage, response.status)
-    }
-
-    // レスポンスのJSON解析
-    const data: GenerateCrosswordResponse = await response.json()
-
-    // 進行状況: 完了
-    onProgress?.(100, '生成完了!')
-
-    if (!data.crossword) {
-      throw new APIError('レスポンスが無効です', response.status, data)
-    }
-
-    return data.crossword
+    // 2. 即座にSSE接続開始して結果を取得
+    return await trackProgressAndGetResult(sessionResponse.session_id, onProgress)
 
   } catch (error) {
     if (error instanceof APIError) {

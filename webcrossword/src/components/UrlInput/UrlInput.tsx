@@ -15,7 +15,7 @@ export const UrlInput: React.FC<UrlInputProps> = ({
   disabled = false
 }) => {
   const [errors, setErrors] = useState<string[]>([])
-  const [bulkPasteMode, setBulkPasteMode] = useState(false)
+  // const [bulkPasteMode, setBulkPasteMode] = useState(false)
   const bulkTextAreaRef = useRef<HTMLTextAreaElement>(null)
 
   // URL形式の検証
@@ -84,7 +84,7 @@ export const UrlInput: React.FC<UrlInputProps> = ({
     }
 
     // 無効なURL形式をチェック
-    nonEmptyUrls.forEach((url, index) => {
+    nonEmptyUrls.forEach((url) => {
       if (!isValidUrl(url)) {
         const originalIndex = urlList.findIndex(u => u === url)
         newErrors.push(`URL ${originalIndex + 1} の形式が無効です`)
@@ -106,24 +106,24 @@ export const UrlInput: React.FC<UrlInputProps> = ({
   }
 
   // 一括貼り付けのテキスト解析
-  const parseBulkText = (text: string): string[] => {
-    const lines = text.split(/[\n,;]+/)
-    return lines
-      .map(line => line.trim())
-      .filter(line => line.length > 0)
-      .slice(0, maxUrls) // 最大数に制限
-  }
+  // const parseBulkText = (text: string): string[] => {
+  //   const lines = text.split(/[\n,;]+/)
+  //   return lines
+  //     .map(line => line.trim())
+  //     .filter(line => line.length > 0)
+  //     .slice(0, maxUrls) // 最大数に制限
+  // }
 
   // 一括貼り付けの適用
-  const applyBulkPaste = () => {
-    const textarea = bulkTextAreaRef.current
-    if (!textarea) return
-
-    const newUrls = parseBulkText(textarea.value)
-    onChange(newUrls)
-    setBulkPasteMode(false)
-    validateUrls(newUrls)
-  }
+  // const applyBulkPaste = () => {
+  //   const textarea = bulkTextAreaRef.current
+  //   if (!textarea) return
+  //
+  //   const newUrls = parseBulkText(textarea.value)
+  //   onChange(newUrls)
+  //   setBulkPasteMode(false)
+  //   validateUrls(newUrls)
+  // }
 
   // キーボードショートカット
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>, index: number) => {
@@ -149,7 +149,7 @@ export const UrlInput: React.FC<UrlInputProps> = ({
       )
 
       if (shouldUseBulkMode) {
-        setBulkPasteMode(true)
+        // setBulkPasteMode(true)
         setTimeout(() => {
           if (bulkTextAreaRef.current) {
             bulkTextAreaRef.current.value = pasteText
@@ -220,7 +220,7 @@ export const UrlInput: React.FC<UrlInputProps> = ({
               <button
                 type="button"
                 className="bulk-paste-cancel"
-                onClick={() => setBulkPasteMode(false)}
+                onClick={() => {}} // setBulkPasteMode(false)
               >
                 キャンセル
               </button>

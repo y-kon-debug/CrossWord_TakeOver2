@@ -8,7 +8,7 @@ import type {
   GameProgress,
   UserSettings,
 } from '../types/crossword'
-import { generateCrossword, type APIError } from '../services/api'
+import { generateCrossword, APIError } from '../services/api'
 
 interface CrosswordStore {
   // 現在のパズル

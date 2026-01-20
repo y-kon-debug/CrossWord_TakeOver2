@@ -34,7 +34,7 @@ pub struct Position {
     pub y: u32,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct CrosswordPuzzle {
     pub id: String,
     pub title: String,
@@ -44,13 +44,13 @@ pub struct CrosswordPuzzle {
     pub language: String, // "ja"固定
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Size {
     pub width: u32,
     pub height: u32,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Clues {
     pub across: Vec<Clue>,
     pub down: Vec<Clue>,

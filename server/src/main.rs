@@ -1,8 +1,11 @@
-use axum::{Router, extract::DefaultBodyLimit, routing::post};
-use std::{env, sync::Arc};
+use axum::{Router, extract::DefaultBodyLimit, routing::{get, post}};
+use std::{env, sync::Arc, collections::HashMap};
 use tower_http::cors::CorsLayer;
+use tokio::sync::RwLock;
 
-use crate::handlers::crossword::generate_crossword_handler;
+use crate::handlers::crossword::{generate_crossword_handler, AppState};
+use crate::handlers::sse::progress_stream;
+use crate::models::progress::{ProgressUpdate, ProgressSessions};
 
 mod model;
 mod models;
@@ -25,12 +28,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync + 'static>
     // Create shared HTTP client for external requests
     let client = Arc::new(reqwest::Client::new());
 
+    // Create progress sessions for SSE tracking
+    let progress_sessions: ProgressSessions = Arc::new(RwLock::new(HashMap::new()));
+
+    // Create shared state
+    let app_state = AppState {
+        client,
+        progress_sessions,
+    };
+
     // Configure Axum router
     let app = Router::new()
         .route("/generate-crossword", post(generate_crossword_handler))
+        .route("/progress", get(progress_stream))
         .layer(CorsLayer::permissive())
         .layer(DefaultBodyLimit::disable())
-        .with_state(client);
+        .with_state(app_state);
 
     // Server configuration
     let port = env::var("PORT")

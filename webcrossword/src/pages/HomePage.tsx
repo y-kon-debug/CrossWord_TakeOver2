@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useCrosswordStore } from '../store/crosswordStore'
 import { FileUpload } from '../components/FileUpload/FileUpload'
 import { UrlInput } from '../components/UrlInput/UrlInput'
-import { validateInput, getErrorMessage, type APIError } from '../services/api'
+import { validateInput, APIError } from '../services/api'
 import '../styles/HomePage.css'
 
 function HomePage() {
