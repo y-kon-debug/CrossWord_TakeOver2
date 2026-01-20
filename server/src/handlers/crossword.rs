@@ -171,9 +171,13 @@ async fn process_crossword_request(
         .into_iter()
         .filter(|(x, _)| x.katakana.chars().count() >= 2)
         .filter(|(x, _)| {
-            let d = (x.importance - mean) / ss + 50f64;
-            // 40f64 <= d && d <= 80f64
-            40f64 <= d
+            if analyzed_texts.len() == 1_usize {
+                true
+            }
+            else {
+                let d = (x.importance - mean) / ss + 50f64;
+                40f64 <= d
+            }
         })
         .collect();
 
