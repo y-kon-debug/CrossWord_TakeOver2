@@ -1,21 +1,4 @@
-use crossword_generator::CrosswordPuzzle;
 use serde::Serialize;
-
-/// Response envelope for successful crossword generation
-#[derive(Debug, Serialize)]
-pub struct CrosswordResponse {
-    pub crossword: CrosswordPuzzle,
-    pub session_id: String,
-}
-
-impl CrosswordResponse {
-    pub fn new(crossword_data: CrosswordPuzzle, session_id: String) -> Self {
-        Self {
-            crossword: crossword_data,
-            session_id,
-        }
-    }
-}
 
 /// Response for session creation (lightweight response for immediate return)
 #[derive(Debug, Serialize)]

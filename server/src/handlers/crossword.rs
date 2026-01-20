@@ -87,35 +87,6 @@ async fn create_session_and_spawn_task(
     Ok(session_id)
 }
 
-// /// Process the crossword generation request with progress tracking
-// async fn process_crossword_request_with_progress(
-//     app_state: AppState,
-//     multipart: Multipart,
-//     progress_tracker: &ProgressTracker,
-// ) -> Result<(CrosswordPuzzle, String)> {
-//     // Create progress tracker
-//     // let (progress_tracker, _receiver) = ProgressTracker::new();
-//     let session_id = progress_tracker.session_id.clone();
-
-//     // Store session for SSE endpoint
-//     {
-//         let mut sessions_write = app_state.progress_sessions.write().await;
-//         sessions_write.insert(session_id.clone(), progress_tracker.get_sender());
-//     }
-
-//     // Process with progress tracking
-//     let client = app_state.client.clone();
-//     let result = process_crossword_request_internal(client, multipart, &progress_tracker).await;
-
-//     // Clean up session
-//     cleanup_session(&app_state, &session_id).await;
-
-//     match result {
-//         Ok(puzzle) => Ok((puzzle, session_id)),
-//         Err(error) => Err(error),
-//     }
-// }
-
 /// Internal processing function with progress updates
 async fn process_crossword_request_internal(
     client: Arc<reqwest::Client>,
@@ -176,20 +147,7 @@ async fn process_crossword_request_internal(
 
     // Step 4: Send to word_analyzer for tokenization
     progress.update("word_analysis", "Analyzing words...");
-    // let analyze_futures: Vec<_> = texts.into_iter()
-    //     .map(|x| {
-    //         tokio::task::spawn_blocking(|| analyze_text(&client, x))
-    //     })
-    //     .collect();
 
-    // // なんか型推論効かなかったのでここでVec<Result<RemoteToken>>であることを確定させる。
-    // let analyze_results  = futures::future::join_all(analyze_futures).await;
-    // let analyzed_texts = analyze_results
-    //     .into_iter()
-    //     .filter(|x| x.is_ok())
-    //     .map(|x| x.unwrap())
-    //     .filter(|x| !x.tokens.is_empty())
-    //     .collect::<Vec<RemoteTokens>>();
     let mut analyzed_texts: Vec<RemoteTokens> = Vec::new();
     for text in &texts {
         match analyze_text(&client, text.clone()).await {
@@ -205,7 +163,6 @@ async fn process_crossword_request_internal(
     // TF-IDF計算開始
     progress.update("word_analysis_tfidf", "Calculating TF-IDF scores...");
 
-    // TODO: tf-idf and convert to Tokens from RemoteTokens
     // tf = 対象単語の出現回数 / 文章内の総単語数
     // idf = log_2(全文書数 / 対象単語を含む文章数)
     let mut document_frequency: HashMap<String, u32> = HashMap::new();
@@ -249,13 +206,11 @@ async fn process_crossword_request_internal(
         .map(|(token, _)| token.clone())
         .collect();
 
-    // println!("---Extracted Tokens---");
-    // let mut debug_tokens = tokens.clone();
-    // debug_tokens.sort_by(|a, b| a.importance.total_cmp(&b.importance));
-    // for token in debug_tokens {
-    //     println!{"{}({}): {}", token.word, token.katakana, token.importance};
-    // }
-    // println!("---Extracted Tokens---");
+
+    // トークンフィルタリング開始
+    progress.update("word_analysis_filtering", "Filtering tokens...");
+
+    // tf-idf値の偏差値を計算する
     let n = unfiltered_tokens.len() as f64;
     let mean: f64 = unfiltered_tokens.iter().map(|x| x.importance).sum();
     let ss = unfiltered_tokens
@@ -263,9 +218,6 @@ async fn process_crossword_request_internal(
         .map(|x| (x.importance - mean).powf(2.0) / n)
         .sum::<f64>()
         .sqrt();
-
-    // トークンフィルタリング開始
-    progress.update("word_analysis_filtering", "Filtering tokens...");
 
     let filtered_tokens_with_text: Vec<(Token, String)> = unfiltered_tokens_with_text
         .into_iter()
@@ -286,13 +238,6 @@ async fn process_crossword_request_internal(
         .map(|(token, _)| token.clone())
         .collect();
 
-    // println!("---Extracted Tokens---");
-    // let mut debug_tokens = tokens.clone();
-    // debug_tokens.sort_by(|a, b| a.importance.total_cmp(&b.importance));
-    // for token in debug_tokens {
-    //     println!{"{}({}): {}", token.word, token.katakana, token.importance};
-    // }
-    // println!("---Extracted Tokens---");
 
     // Step 5: Extract context for each token
     progress.update("word_analysis_context", "Extracting context...");

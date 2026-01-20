@@ -5,7 +5,7 @@ use tokio::sync::RwLock;
 
 use crate::handlers::crossword::{generate_crossword_handler, AppState};
 use crate::handlers::sse::progress_stream;
-use crate::models::progress::{ProgressUpdate, ProgressSessions};
+use crate::models::progress::ProgressSessions;
 
 mod model;
 mod models;
