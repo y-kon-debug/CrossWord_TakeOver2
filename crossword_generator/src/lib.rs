@@ -11,7 +11,7 @@ mod types;
 mod clue;
 
 pub use kana::{katakana_to_int, int_to_katakana};
-pub use types::{Cell, Clue, CrosswordPuzzle, Position, Size, Clues};
+pub use types::{Cell, Clue, CrosswordPuzzle, Position, Size, Clues, AdditionalHint};
 use clue::generate_clue;
 
 use crate::types::Word;
@@ -627,13 +627,26 @@ impl State {
                 }
                 None => String::new()
             };
+            let additional_hint = match word_index {
+                Some(index) => {
+                    Some(AdditionalHint {
+                        hint_type: "text".to_string(),
+                        content: self.shared_data.contexts[index].clone(),
+                        title: Some("Context".to_string()),
+                        description: None,
+                    })
+                }
+                None => None
+            };
+
             let clue = Clue {
                 number,
-                text:clue_text, 
+                text: clue_text,
                 answer: word.reading.clone(),
                 start_position: word.start_position.clone(),
                 length: word.reading.chars().count() as u32,
                 direction: if word.direction == RIGHT { "across".to_string() } else { "down".to_string() },
+                additional_hint,
             };
 
             if word.direction == RIGHT {

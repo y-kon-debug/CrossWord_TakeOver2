@@ -11,14 +11,25 @@ pub struct Cell {
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct AdditionalHint {
+    #[serde(rename = "type")]
+    pub hint_type: String,
+    pub content: String,
+    pub title: Option<String>,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Clue {
     pub number: u32,
-    pub text: String, 
-    pub answer: String, 
+    pub text: String,
+    pub answer: String,
     #[serde(rename = "startPosition")]
     pub start_position: Position,
-    pub length: u32, 
+    pub length: u32,
     pub direction: String, // "across" または "down"
+    #[serde(rename = "additionalHint")]
+    pub additional_hint: Option<AdditionalHint>,
 }
 
 #[derive(Debug, Clone)]
