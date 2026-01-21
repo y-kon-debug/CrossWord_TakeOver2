@@ -201,5 +201,5 @@ pub fn validate_upload_request(request: &GenerateUploadUrlsRequest) -> Result<()
 
 /// Check if content type is supported
 fn is_supported_content_type(content_type: &str) -> bool {
-    content_type == "application/pdf" || content_type.starts_with("image/")
+    content_type == "application/pdf" || content_type.starts_with("image/") || content_type.starts_with("text/")
 }

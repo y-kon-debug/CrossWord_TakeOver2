@@ -211,7 +211,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
           </p>
           <p className="drop-zone-info">
             最大{maxFiles}ファイル、{formatFileSize(maxFileSize)}以下<br />
-            対応形式：PDF、画像（JPG、PNG、GIF等）
+            対応形式：TXT、PDF、画像（JPG、PNG、GIF等）
           </p>
         </div>
       </div>
@@ -220,7 +220,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
       <input
         ref={fileInputRef}
         type="file"
-        accept="application/pdf,image/*"
+        accept="application/pdf,image/*,text/*"
         multiple
         onChange={handleFileSelect}
         style={{ display: 'none' }}

@@ -1,6 +1,6 @@
 use anyhow::Result;
 use futures::future::join_all;
-use pdf_text_extractor::{extract_from_pdf, extract_from_url, extract_from_image};
+use pdf_text_extractor::{extract_from_image, extract_from_pdf, extract_from_text_file, extract_from_url};
 use mime_guess::mime;
 
 use crate::models::request::TempFile;
@@ -43,6 +43,7 @@ pub async fn extract_texts_parallel(
         // Classify files by type
         let mut pdf_files = Vec::new();
         let mut image_files = Vec::new();
+        let mut texts = Vec::new();
 
         for file in files {
             let path = file.path();
@@ -54,6 +55,9 @@ pub async fn extract_texts_parallel(
                 }
                 mime::IMAGE => {
                     image_files.push(file);
+                }
+                mime::TEXT => {
+                    texts.push(file);
                 }
                 _ => {
                     eprintln!(
@@ -84,10 +88,18 @@ pub async fn extract_texts_parallel(
             })
             .collect();
 
+        let texts_futures: Vec<_> = texts.into_iter()
+            .map(|file| async move { 
+                let path = file.path().to_path_buf();
+                extract_from_text_file(&path)
+            })
+            .collect();
+
         // Wait for both PDF and image processing to complete
-        let (pdf_results, image_results) = tokio::join!(
+        let (pdf_results, image_results, texts_results) = tokio::join!(
             futures::future::join_all(pdf_futures),
-            futures::future::join_all(image_futures)
+            futures::future::join_all(image_futures),
+            futures::future::join_all(texts_futures)
         );
 
         // Process PDF results
@@ -116,6 +128,20 @@ pub async fn extract_texts_parallel(
         // Process image results
         for image_result in image_results {
             match image_result {
+                Ok(text) => {
+                    if !text.trim().is_empty() {
+                        extracted_texts.push(text);
+                    }
+                }
+                Err(e) => {
+                    eprintln!("Warning: Failed to extract from image: {}", e);
+                    // Continue processing other sources
+                }
+            }
+        }
+
+        for text_result in texts_results {
+            match text_result {
                 Ok(text) => {
                     if !text.trim().is_empty() {
                         extracted_texts.push(text);
