@@ -1,3 +1,4 @@
+use futures::future::join_all;
 use rand::Rng;
 use std::cmp::{max, min};
 use std::collections::BinaryHeap;
@@ -610,43 +611,58 @@ impl State {
         let mut across_clues = Vec::new();
         let mut down_clues = Vec::new();
 
-        for word in words {
-            let number = number_grid[word.start_position.y as usize][word.start_position.x as usize];
-            
-            let reading_as_num = katakana_to_int(&word.reading);
-            let word_index = self.shared_data.words.iter().position(|x| **x == reading_as_num.clone());
-            let clue_text: String = match word_index {
-                Some(index) => {
-                    match generate_clue(&word, &self.shared_data.word_surfaces[index], &self.shared_data.contexts[index]).await {
-                        Ok(t) => t,
-                        Err(e) => {
-                            eprintln!{"{}", e};
-                            String::new()
+        // 並列でヒント生成を実行
+        let clue_futures: Vec<_> = words.iter()
+            .map(|word| {
+                let reading_as_num = katakana_to_int(&word.reading);
+                let word_index = self.shared_data.words.iter().position(|x| **x == reading_as_num.clone());
+
+                async move {
+                    let clue_text: String = match word_index {
+                        Some(index) => {
+                            match generate_clue(&word, &self.shared_data.word_surfaces[index], &self.shared_data.contexts[index]).await {
+                                Ok(t) => t,
+                                Err(e) => {
+                                    eprintln!{"{}", e};
+                                    String::new()
+                                }
+                            }
                         }
-                    }
+                        None => String::new()
+                    };
+
+                    let additional_hint = match word_index {
+                        Some(index) => {
+                            Some(AdditionalHint {
+                                hint_type: "text".to_string(),
+                                content: self.shared_data.contexts[index].clone(),
+                                title: Some("Context".to_string()),
+                                description: None,
+                            })
+                        }
+                        None => None
+                    };
+
+                    (clue_text, additional_hint)
                 }
-                None => String::new()
-            };
-            let additional_hint = match word_index {
-                Some(index) => {
-                    Some(AdditionalHint {
-                        hint_type: "text".to_string(),
-                        content: self.shared_data.contexts[index].clone(),
-                        title: Some("Context".to_string()),
-                        description: None,
-                    })
-                }
-                None => None
-            };
+            })
+            .collect();
+
+        // 並列でヒント生成を実行
+        let clue_results: Vec<(String, Option<AdditionalHint>)> = join_all(clue_futures).await;
+
+        // 結果を処理してClueオブジェクトを作成
+        for (word, (clue_text, additional_hint)) in words.iter().zip(clue_results.iter()) {
+            let number = number_grid[word.start_position.y as usize][word.start_position.x as usize];
 
             let clue = Clue {
                 number,
-                text: clue_text,
+                text: clue_text.clone(),
                 answer: word.reading.clone(),
                 start_position: word.start_position.clone(),
                 length: word.reading.chars().count() as u32,
                 direction: if word.direction == RIGHT { "across".to_string() } else { "down".to_string() },
-                additional_hint,
+                additional_hint: additional_hint.clone(),
             };
 
             if word.direction == RIGHT {
