@@ -1,19 +1,28 @@
 import React, { useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useCrosswordStore } from '../../store/crosswordStore'
 import './GameControls.css'
 
 export const GameControls: React.FC = () => {
-  const navigate = useNavigate()
-  const { puzzle, isCompleted, resetGame, checkCompletion, saveProgress } = useCrosswordStore()
+  const { puzzle, isCompleted, resetGame, checkCompletion, saveProgress, startTime, endTime, mistakes } = useCrosswordStore()
 
   const handleCheck = useCallback(() => {
     const isComplete = checkCompletion()
 
-    if (!isComplete) {
+    if (isComplete) {
+      // 完成時の詳細情報を計算
+      const playTime = startTime && endTime ? endTime - startTime : 0
+      const formatTime = (ms: number) => {
+        const totalSeconds = Math.floor(ms / 1000)
+        const minutes = Math.floor(totalSeconds / 60)
+        const seconds = totalSeconds % 60
+        return `${minutes}分${seconds}秒`
+      }
+
+      alert(`🎉 おめでとうございます！パズルが完成しました！\n\nクリア時間: ${formatTime(playTime)}\nミス数: ${mistakes}回\nパズルサイズ: ${puzzle?.size.width} × ${puzzle?.size.height}`)
+    } else {
       alert('まだ完成していません。もう一度確認してください。')
     }
-  }, [checkCompletion])
+  }, [checkCompletion, startTime, endTime, mistakes, puzzle])
 
   const handleReset = useCallback(() => {
     const confirmed = window.confirm('パズルをリセットしますか？入力内容はすべて削除されます。')
@@ -27,22 +36,6 @@ export const GameControls: React.FC = () => {
     alert('進行状況を保存しました')
   }, [saveProgress])
 
-  const handleComplete = useCallback(() => {
-    if (puzzle && isCompleted) {
-      navigate(`/result/${puzzle.id}`)
-    }
-  }, [puzzle, isCompleted, navigate])
-
-  // 完成した場合は自動的に結果画面に遷移
-  React.useEffect(() => {
-    if (isCompleted) {
-      const timer = setTimeout(() => {
-        handleComplete()
-      }, 1000)
-
-      return () => clearTimeout(timer)
-    }
-  }, [isCompleted, handleComplete])
 
   if (!puzzle) {
     return null
@@ -61,12 +54,6 @@ export const GameControls: React.FC = () => {
       <button className="control-button reset-button" onClick={handleReset} title="パズルをリセット">
         リセット
       </button>
-
-      {isCompleted && (
-        <button className="control-button complete-button" onClick={handleComplete}>
-          結果を見る
-        </button>
-      )}
     </div>
   )
 }
