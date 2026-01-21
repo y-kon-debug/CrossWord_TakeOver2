@@ -181,6 +181,8 @@ async function startCrosswordGeneration(
   // FormData作成
   const formData = createFormData(urls, files)
 
+  console.log(...formData.entries());
+
   console.log('generateCrossword: API呼び出し開始')
   // API呼び出し（セッション開始）
   const response = await fetchWithProgress(

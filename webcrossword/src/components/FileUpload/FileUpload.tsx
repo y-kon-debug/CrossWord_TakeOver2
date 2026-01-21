@@ -132,7 +132,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
   return (
     <div className="file-upload">
       <div className="file-upload-header">
-        <h3>PDFファイル</h3>
+        <h3>ファイル</h3>
         <span className="file-count">
           {files.length}/{maxFiles}
         </span>
@@ -147,13 +147,14 @@ export const FileUpload: React.FC<FileUploadProps> = ({
         onClick={openFileDialog}
       >
         <div className="drop-zone-content">
-          <div className="drop-zone-icon">📄</div>
+          <div className="drop-zone-icon">📁</div>
           <p className="drop-zone-text">
-            PDFファイルをドラッグ&ドロップ<br />
+            ファイルをドラッグ&ドロップ<br />
             または<span className="click-text">クリックして選択</span>
           </p>
           <p className="drop-zone-info">
-            最大{maxFiles}ファイル、{formatFileSize(maxFileSize)}以下
+            最大{maxFiles}ファイル、{formatFileSize(maxFileSize)}以下<br />
+            対応形式：PDF、画像（JPG、PNG、GIF等）
           </p>
         </div>
       </div>
@@ -162,7 +163,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
       <input
         ref={fileInputRef}
         type="file"
-        accept="application/pdf"
+        accept="application/pdf,image/*"
         multiple
         onChange={handleFileSelect}
         style={{ display: 'none' }}
@@ -187,7 +188,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
           {files.map((file, index) => (
             <div key={index} className="file-item">
               <div className="file-info">
-                <div className="file-icon">📄</div>
+                <div className="file-icon">📁</div>
                 <div className="file-details">
                   <div className="file-name" title={file.name}>
                     {file.name}
