@@ -37,10 +37,10 @@ export const FileUpload: React.FC<FileUploadProps> = ({
 
     fileArray.forEach((file, index) => {
       // PDF形式チェック
-      if (file.type !== 'application/pdf') {
-        newErrors.push(`ファイル ${index + 1} "${file.name}" はPDF形式ではありません`)
-        return
-      }
+      // if (file.type !== 'application/pdf') {
+      //   newErrors.push(`ファイル ${index + 1} "${file.name}" はPDF形式ではありません`)
+      //   return
+      // }
 
       // ファイルサイズチェック
       if (file.size > maxFileSize) {

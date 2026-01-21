@@ -62,10 +62,10 @@ export const validateFiles = (files: File[]): void => {
   const MAX_FILE_SIZE = 4 * 1024 * 1024 * 1024 // 4GB
 
   files.forEach((file, index) => {
-    // PDF形式チェック
-    if (file.type !== 'application/pdf') {
-      throw new Error(`ファイル ${index + 1} (${file.name}) はPDF形式である必要があります`)
-    }
+    // // PDF形式チェック
+    // if (file.type !== 'application/pdf') {
+    //   throw new Error(`ファイル ${index + 1} (${file.name}) はPDF形式である必要があります`)
+    // }
 
     // ファイルサイズチェック
     if (file.size > MAX_FILE_SIZE) {

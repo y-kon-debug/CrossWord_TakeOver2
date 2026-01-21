@@ -1,10 +1,11 @@
 use anyhow::Result;
 use futures::future::join_all;
-use pdf_text_extractor::{extract_from_pdf, extract_from_url};
+use pdf_text_extractor::{extract_from_pdf, extract_from_url, extract_from_image};
+use mime_guess::mime;
 
 use crate::models::request::TempFile;
 
-/// Extract text from multiple URLs and PDF files in parallel
+/// Extract text from multiple URLs, PDF files, and images in parallel
 pub async fn extract_texts_parallel(
     urls: Vec<String>,
     files: Vec<TempFile>,
@@ -37,9 +38,36 @@ pub async fn extract_texts_parallel(
         }
     }
 
-    // Process PDFs in parallel using blocking tasks
+    // Process files in parallel (PDFs and images)
     if !files.is_empty() {
-        let pdf_futures: Vec<_> = files.into_iter()
+        // Classify files by type
+        let mut pdf_files = Vec::new();
+        let mut image_files = Vec::new();
+
+        for file in files {
+            let path = file.path();
+            let mime_type = mime_guess::from_path(path).first_or_octet_stream();
+
+            match mime_type.type_() {
+                mime::APPLICATION if mime_type.subtype() == "pdf" => {
+                    pdf_files.push(file);
+                }
+                mime::IMAGE => {
+                    image_files.push(file);
+                }
+                _ => {
+                    eprintln!(
+                        "Warning: Unsupported file format '{}' for file: {}",
+                        mime_type,
+                        path.display()
+                    );
+                    // Continue processing other files
+                }
+            }
+        }
+
+        // Process PDFs in parallel using blocking tasks
+        let pdf_futures: Vec<_> = pdf_files.into_iter()
             .map(|file: TempFile| {
                 tokio::task::spawn_blocking(move || {
                     let path = file.path().to_path_buf();
@@ -48,8 +76,21 @@ pub async fn extract_texts_parallel(
             })
             .collect();
 
-        let pdf_results = futures::future::join_all(pdf_futures).await;
+        // Process images in parallel using async tasks
+        let image_futures: Vec<_> = image_files.into_iter()
+            .map(|file: TempFile| async move {
+                let path = file.path().to_path_buf();
+                extract_from_image(&path).await
+            })
+            .collect();
 
+        // Wait for both PDF and image processing to complete
+        let (pdf_results, image_results) = tokio::join!(
+            futures::future::join_all(pdf_futures),
+            futures::future::join_all(image_futures)
+        );
+
+        // Process PDF results
         for task_result in pdf_results {
             match task_result {
                 Ok(pdf_result) => {
@@ -67,6 +108,21 @@ pub async fn extract_texts_parallel(
                 }
                 Err(e) => {
                     eprintln!("Warning: PDF extraction task failed: {}", e);
+                    // Continue processing other sources
+                }
+            }
+        }
+
+        // Process image results
+        for image_result in image_results {
+            match image_result {
+                Ok(text) => {
+                    if !text.trim().is_empty() {
+                        extracted_texts.push(text);
+                    }
+                }
+                Err(e) => {
+                    eprintln!("Warning: Failed to extract from image: {}", e);
                     // Continue processing other sources
                 }
             }

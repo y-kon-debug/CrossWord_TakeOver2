@@ -1,6 +1,6 @@
 use anyhow::Result;
 use axum::extract::multipart::Field;
-use tempfile::NamedTempFile;
+use tempfile::{Builder, NamedTempFile};
 use std::io::Write;
 
 use crate::models::request::TempFile;
@@ -11,11 +11,15 @@ pub async fn save_temp_file(
     mut field: Field<'_>,
 ) -> Result<TempFile> {
     // Get original filename if available
-    let original_filename = field.file_name()
-        .map(|name| name.to_string());
+    let original_filename = match field.file_name().map(|name| name.to_string()) {
+        Some(x) => x,
+        None => "".to_string()
+    };
 
     // Create temporary file
-    let mut temp_file = NamedTempFile::new()?;
+    let mut temp_file = Builder::new()
+        .suffix(&original_filename)
+        .tempfile()?;
 
     // Write field data to temporary file
     let mut size = 0u64;
@@ -35,7 +39,7 @@ pub async fn save_temp_file(
         multipart_parsing_error(&format!("Failed to flush temp file: {}", e))
     })?;
 
-    Ok(TempFile::new(temp_file, original_filename, size))
+    Ok(TempFile::new(temp_file, Some(original_filename), size))
 }
 
 /// Clean up temporary files (called automatically when TempFile is dropped)

@@ -1500,10 +1500,14 @@ name = "pdf-text-extractor"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
+ "mime_guess",
  "pdf-extract",
  "regex",
  "reqwest 0.11.27",
  "scraper",
+ "serde",
+ "serde_json",
  "tokio",
  "url",
 ]
@@ -2285,6 +2289,7 @@ dependencies = [
  "crossword_generator",
  "futures",
  "futures-util",
+ "mime_guess",
  "pdf-text-extractor",
  "reqwest 0.13.1",
  "serde",
