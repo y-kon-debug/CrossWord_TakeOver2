@@ -9,12 +9,19 @@ import '../styles/GamePage.css'
 function GamePage() {
   const { puzzleId } = useParams<{ puzzleId: string }>()
   const navigate = useNavigate()
-  const { puzzle, setPuzzle, loadProgress, startTime, mistakes, settings } = useCrosswordStore()
+  const { puzzle, setPuzzle, loadProgress, startTime, mistakes, settings, clearGenerationState } = useCrosswordStore()
   const [elapsedTime, setElapsedTime] = useState(0)
+
+  // ホーム画面に戻る処理（生成状態をリセット）
+  const handleBackToHome = () => {
+    clearGenerationState()
+    navigate('/')
+  }
 
   // パズルデータの読み込み
   useEffect(() => {
     if (!puzzleId) {
+      clearGenerationState()
       navigate('/')
       return
     }
@@ -23,6 +30,7 @@ function GamePage() {
     if (puzzleId === 'current') {
       if (!puzzle) {
         // パズルがない場合はホームページに戻る
+        clearGenerationState()
         navigate('/')
         return
       }
@@ -38,6 +46,7 @@ function GamePage() {
     } else {
       // 一致しないか、パズルがない場合
       alert('パズルが見つかりません。新しいクロスワードを生成してください。')
+      clearGenerationState()
       navigate('/')
     }
   }, [puzzleId, navigate, puzzle, setPuzzle, loadProgress])
@@ -64,7 +73,7 @@ function GamePage() {
     return (
       <div className="game-container">
         <div className="game-header">
-          <button className="back-button" onClick={() => navigate('/')}>
+          <button className="back-button" onClick={handleBackToHome}>
             ← 戻る
           </button>
           <h1>読み込み中...</h1>
@@ -76,7 +85,7 @@ function GamePage() {
   return (
     <div className="game-container">
       <div className="game-header">
-        <button onClick={() => navigate('/')} className="back-button">
+        <button onClick={handleBackToHome} className="back-button">
           ← 戻る
         </button>
         <h1>{puzzle.title}</h1>

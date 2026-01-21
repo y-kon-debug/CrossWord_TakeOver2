@@ -5,13 +5,19 @@ import '../styles/ResultPage.css'
 function ResultPage() {
   const { puzzleId } = useParams<{ puzzleId: string }>()
   const navigate = useNavigate()
-  const { puzzle, startTime, endTime, mistakes } = useCrosswordStore()
+  const { puzzle, startTime, endTime, mistakes, clearGenerationState } = useCrosswordStore()
 
   const formatTime = (ms: number) => {
     const totalSeconds = Math.floor(ms / 1000)
     const minutes = Math.floor(totalSeconds / 60)
     const seconds = totalSeconds % 60
     return `${minutes}分${seconds}秒`
+  }
+
+  // ホーム画面に戻る処理（生成状態をリセット）
+  const handleBackToHome = () => {
+    clearGenerationState()
+    navigate('/')
   }
 
   const playTime = startTime && endTime ? endTime - startTime : 0
@@ -53,7 +59,7 @@ function ResultPage() {
             >
               もう一度プレイ
             </button>
-            <button onClick={() => navigate('/')} className="home-button">
+            <button onClick={handleBackToHome} className="home-button">
               ホームに戻る
             </button>
           </div>

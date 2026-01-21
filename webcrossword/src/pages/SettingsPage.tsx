@@ -4,16 +4,22 @@ import '../styles/SettingsPage.css'
 
 function SettingsPage() {
   const navigate = useNavigate()
-  const { settings, updateSettings } = useCrosswordStore()
+  const { settings, updateSettings, clearGenerationState } = useCrosswordStore()
 
   const handleToggle = (key: keyof typeof settings) => {
     updateSettings({ [key]: !settings[key] })
   }
 
+  // ホーム画面に戻る処理（生成状態をリセット）
+  const handleBackToHome = () => {
+    clearGenerationState()
+    navigate('/')
+  }
+
   return (
     <div className="page-container">
       <div className="page-header">
-        <button onClick={() => navigate('/')} className="back-button">
+        <button onClick={handleBackToHome} className="back-button">
           ← 戻る
         </button>
         <h1>設定</h1>
