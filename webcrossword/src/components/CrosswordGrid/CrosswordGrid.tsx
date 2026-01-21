@@ -9,6 +9,7 @@ export const CrosswordGrid: React.FC = () => {
     puzzle,
     currentCell,
     currentDirection,
+    incorrectCells,
     setCurrentCell,
     setCurrentDirection,
     updateCell,
@@ -27,6 +28,14 @@ export const CrosswordGrid: React.FC = () => {
       }
     },
     [currentCell, currentDirection, puzzle]
+  )
+
+  // セルが間違っているか判定
+  const isCellIncorrect = useCallback(
+    (x: number, y: number): boolean => {
+      return incorrectCells.some(cell => cell.x === x && cell.y === y)
+    },
+    [incorrectCells]
   )
 
   // セルクリック処理
@@ -216,6 +225,7 @@ export const CrosswordGrid: React.FC = () => {
               y={y}
               isSelected={currentCell?.x === x && currentCell?.y === y}
               isHighlighted={isCellHighlighted(x, y)}
+              isIncorrect={isCellIncorrect(x, y)}
               onCellClick={handleCellClick}
               onInput={handleInput}
               onDelete={handleDelete}

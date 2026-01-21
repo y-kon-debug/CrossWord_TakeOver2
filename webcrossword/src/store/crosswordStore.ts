@@ -22,6 +22,7 @@ interface CrosswordStore {
   startTime: number | null;
   endTime: number | null;
   mistakes: number;
+  incorrectCells: Array<{ x: number; y: number }>;
 
   // 日本語入力状態
   inputState: InputState;
@@ -57,6 +58,7 @@ interface CrosswordStore {
   setGenerationProgress: (progress: number, stage?: string) => void;
   setGenerationError: (error: string | null) => void;
   clearGenerationState: () => void;
+  clearIncorrectCells: () => void;
 }
 
 const initialInputState: InputState = {
@@ -85,6 +87,7 @@ export const useCrosswordStore = create<CrosswordStore>()(
       startTime: null,
       endTime: null,
       mistakes: 0,
+      incorrectCells: [],
       inputState: initialInputState,
       settings: defaultSettings,
       savedProgress: {},
@@ -105,6 +108,7 @@ export const useCrosswordStore = create<CrosswordStore>()(
           startTime: Date.now(),
           endTime: null,
           mistakes: 0,
+          incorrectCells: [],
           inputState: initialInputState,
         })
       },
@@ -184,15 +188,17 @@ export const useCrosswordStore = create<CrosswordStore>()(
 
         let isComplete = true
         let mistakeCount = 0
+        const incorrectCells: Array<{ x: number; y: number }> = []
 
-        puzzle.grid.forEach((row) => {
-          row.forEach((cell) => {
+        puzzle.grid.forEach((row, y) => {
+          row.forEach((cell, x) => {
             if (!cell.isBlocked) {
               if (!cell.userInput) {
                 isComplete = false
               } else if (cell.letter && cell.userInput !== cell.letter) {
                 isComplete = false
                 mistakeCount++
+                incorrectCells.push({ x, y })
               }
             }
           })
@@ -203,6 +209,7 @@ export const useCrosswordStore = create<CrosswordStore>()(
           isCompleted: isComplete,
           endTime: isComplete ? Date.now() : null,
           mistakes: mistakeCount,
+          incorrectCells,
         })
 
         return isComplete
@@ -264,6 +271,7 @@ export const useCrosswordStore = create<CrosswordStore>()(
           startTime: Date.now(),
           endTime: null,
           mistakes: 0,
+          incorrectCells: [],
           inputState: initialInputState,
         })
       },
@@ -362,6 +370,11 @@ export const useCrosswordStore = create<CrosswordStore>()(
           generationStage: '',
           generationError: null,
         })
+      },
+
+      // 間違ったセルをクリア
+      clearIncorrectCells: () => {
+        set({ incorrectCells: [] })
       },
     }),
     {

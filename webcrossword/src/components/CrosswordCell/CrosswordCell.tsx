@@ -8,6 +8,7 @@ interface CrosswordCellProps {
   y: number
   isSelected: boolean
   isHighlighted: boolean
+  isIncorrect: boolean
   onCellClick: (x: number, y: number) => void
   onInput: (x: number, y: number, letter: string) => void
   onDelete: (x: number, y: number) => void
@@ -36,6 +37,7 @@ export const CrosswordCell: React.FC<CrosswordCellProps> = ({
   y,
   isSelected,
   isHighlighted,
+  isIncorrect,
   onCellClick,
   onInput,
   onDelete,
@@ -143,6 +145,7 @@ export const CrosswordCell: React.FC<CrosswordCellProps> = ({
     'crossword-cell',
     isSelected && 'selected',
     isHighlighted && 'highlighted',
+    isIncorrect && 'incorrect',
     cell.userInput && 'filled',
   ]
     .filter(Boolean)

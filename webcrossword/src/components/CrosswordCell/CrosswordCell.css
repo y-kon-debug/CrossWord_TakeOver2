@@ -31,6 +31,18 @@
   background-color: #f5f5f5;
 }
 
+.crossword-cell.incorrect {
+  background-color: #ffeaea;
+  border-color: #ff4444;
+  animation: shake 0.3s ease-in-out;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-2px); }
+  75% { transform: translateX(2px); }
+}
+
 .crossword-cell:not(.blocked):hover {
   background-color: var(--cell-highlight);
 }

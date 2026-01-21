@@ -3,9 +3,13 @@ import { useCrosswordStore } from '../../store/crosswordStore'
 import './GameControls.css'
 
 export const GameControls: React.FC = () => {
-  const { puzzle, isCompleted, resetGame, checkCompletion, saveProgress, startTime, endTime, mistakes } = useCrosswordStore()
+  const { puzzle, resetGame, checkCompletion, saveProgress, startTime, endTime, mistakes, clearIncorrectCells } = useCrosswordStore()
 
   const handleCheck = useCallback(() => {
+    // まず以前のincorrectセルをクリア
+    clearIncorrectCells()
+
+    // チェックを実行（これによりincorrectCellsが更新される）
     const isComplete = checkCompletion()
 
     if (isComplete) {
@@ -20,9 +24,14 @@ export const GameControls: React.FC = () => {
 
       alert(`🎉 おめでとうございます！パズルが完成しました！\n\nクリア時間: ${formatTime(playTime)}\nミス数: ${mistakes}回\nパズルサイズ: ${puzzle?.size.width} × ${puzzle?.size.height}`)
     } else {
-      alert('まだ完成していません。もう一度確認してください。')
+      alert('まだ完成していません。間違った箇所が赤くハイライトされています。')
+
+      // 3秒後にハイライトを消す
+      setTimeout(() => {
+        clearIncorrectCells()
+      }, 3000)
     }
-  }, [checkCompletion, startTime, endTime, mistakes, puzzle])
+  }, [checkCompletion, clearIncorrectCells, startTime, endTime, mistakes, puzzle])
 
   const handleReset = useCallback(() => {
     const confirmed = window.confirm('パズルをリセットしますか？入力内容はすべて削除されます。')
