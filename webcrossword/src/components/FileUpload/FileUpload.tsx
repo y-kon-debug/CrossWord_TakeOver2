@@ -1,12 +1,25 @@
 import React, { useState, useRef, DragEvent, ChangeEvent } from 'react'
 import './FileUpload.css'
 
+// ファイルのアップロード状態
+export interface FileUploadStatus {
+  file: File
+  status: 'pending' | 'uploading' | 'completed' | 'error'
+  progress?: number
+  errorMessage?: string
+  uploadId?: string
+}
+
 interface FileUploadProps {
   files: File[]
   onChange: (files: File[]) => void
   maxFiles?: number
   maxFileSize?: number // バイト単位
   disabled?: boolean
+  // R2アップロード関連props
+  uploadStatuses?: FileUploadStatus[]
+  onFileStatusChange?: (statuses: FileUploadStatus[]) => void
+  showUploadProgress?: boolean
 }
 
 export const FileUpload: React.FC<FileUploadProps> = ({
@@ -14,11 +27,55 @@ export const FileUpload: React.FC<FileUploadProps> = ({
   onChange,
   maxFiles = 20,
   maxFileSize = 4 * 1024 * 1024 * 1024, // 4GB
-  disabled = false
+  disabled = false,
+  uploadStatuses = [],
+  onFileStatusChange,
+  showUploadProgress = false
 }) => {
   const [dragOver, setDragOver] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // アップロード状態関連のヘルパー関数
+  const getFileUploadStatus = (file: File): FileUploadStatus | undefined => {
+    return uploadStatuses.find(status =>
+      status.file.name === file.name &&
+      status.file.size === file.size &&
+      status.file.lastModified === file.lastModified
+    )
+  }
+
+  const getStatusIcon = (status: FileUploadStatus['status']): string => {
+    switch (status) {
+      case 'pending':
+        return '⏳'
+      case 'uploading':
+        return '⬆️'
+      case 'completed':
+        return '✅'
+      case 'error':
+        return '❌'
+      default:
+        return '📁'
+    }
+  }
+
+  const getStatusMessage = (status: FileUploadStatus): string => {
+    switch (status.status) {
+      case 'pending':
+        return 'アップロード待機中...'
+      case 'uploading':
+        return status.progress !== undefined
+          ? `R2にアップロード中... ${Math.round(status.progress)}%`
+          : 'R2にアップロード中...'
+      case 'completed':
+        return 'アップロード完了'
+      case 'error':
+        return `アップロードエラー: ${status.errorMessage || '不明なエラー'}`
+      default:
+        return ''
+    }
+  }
 
   // ファイルサイズをフォーマット
   const formatFileSize = (bytes: number): string => {
@@ -185,33 +242,58 @@ export const FileUpload: React.FC<FileUploadProps> = ({
       {files.length > 0 && (
         <div className="file-list">
           <h4>選択されたファイル</h4>
-          {files.map((file, index) => (
-            <div key={index} className="file-item">
-              <div className="file-info">
-                <div className="file-icon">📁</div>
-                <div className="file-details">
-                  <div className="file-name" title={file.name}>
-                    {file.name}
+          {files.map((file, index) => {
+            const uploadStatus = getFileUploadStatus(file)
+            const hasStatus = uploadStatus && showUploadProgress
+            const isUploading = hasStatus && uploadStatus.status === 'uploading'
+
+            return (
+              <div key={index} className={`file-item ${hasStatus ? `status-${uploadStatus.status}` : ''}`}>
+                <div className="file-info">
+                  <div className="file-icon">
+                    {hasStatus ? getStatusIcon(uploadStatus.status) : '📁'}
                   </div>
-                  <div className="file-size">
-                    {formatFileSize(file.size)}
+                  <div className="file-details">
+                    <div className="file-name" title={file.name}>
+                      {file.name}
+                    </div>
+                    <div className="file-size">
+                      {formatFileSize(file.size)}
+                    </div>
+                    {/* アップロード状態表示 */}
+                    {hasStatus && (
+                      <div className="file-upload-status">
+                        <div className="upload-status-text">
+                          {getStatusMessage(uploadStatus)}
+                        </div>
+                        {/* プログレスバー */}
+                        {isUploading && uploadStatus.progress !== undefined && (
+                          <div className="upload-progress-bar">
+                            <div
+                              className="upload-progress-fill"
+                              style={{ width: `${Math.min(uploadStatus.progress, 100)}%` }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
+                <button
+                  type="button"
+                  className="file-remove-button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    removeFile(index)
+                  }}
+                  disabled={disabled || (hasStatus && uploadStatus.status === 'uploading')}
+                  title={hasStatus && uploadStatus.status === 'uploading' ? 'アップロード中は削除できません' : 'ファイルを削除'}
+                >
+                  ×
+                </button>
               </div>
-              <button
-                type="button"
-                className="file-remove-button"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  removeFile(index)
-                }}
-                disabled={disabled}
-                title="ファイルを削除"
-              >
-                ×
-              </button>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>

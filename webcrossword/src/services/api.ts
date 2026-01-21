@@ -1,4 +1,11 @@
 import type { CrosswordPuzzle } from '../types/crossword'
+import {
+  requestUploadUrls,
+  uploadAllFilesToR2,
+  R2FileRef,
+  R2UploadError,
+  CancellationToken
+} from './r2Upload'
 
 // API設定
 const API_BASE_URL = (import.meta as any).env.VITE_API_BASE_URL || 'http://localhost:12000'
@@ -14,6 +21,12 @@ export interface GenerateCrosswordResponse {
 export interface SessionResponse {
   session_id: string
   status: string
+}
+
+// R2クロスワード生成リクエスト型
+export interface R2CrosswordRequest {
+  urls: string[]
+  r2_files: R2FileRef[]
 }
 
 // APIエラー型
@@ -83,21 +96,27 @@ export const validateInput = (urls: string[], files: File[]): void => {
   validateFiles(files)
 }
 
-// FormData構築関数
-export const createFormData = (urls: string[], files: File[]): FormData => {
-  const formData = new FormData()
+// R2用バリデーション関数（URLsとR2FileRefsの組み合わせ）
+export const validateR2Input = (urls: string[], r2Files: R2FileRef[]): void => {
+  if (urls.length === 0 && r2Files.length === 0) {
+    throw new Error('URLまたはファイルを最低1つ指定してください')
+  }
 
-  // URLを追加
-  urls.forEach((url, index) => {
-    formData.append(`urls[${index}]`, url.trim())
-  })
+  if (urls.length > 0) {
+    validateUrls(urls)
+  }
 
-  // ファイルを追加
-  files.forEach((file, index) => {
-    formData.append(`files[${index}]`, file)
-  })
+  if (r2Files.length > 20) {
+    throw new Error('ファイルは最大20個まで指定できます')
+  }
+}
 
-  return formData
+// R2リクエスト構築関数
+export const createR2Request = (urls: string[], r2Files: R2FileRef[]): R2CrosswordRequest => {
+  return {
+    urls: urls.map(url => url.trim()),
+    r2_files: r2Files
+  }
 }
 
 // 進行状況コールバック型
@@ -114,63 +133,31 @@ export interface ProgressUpdate {
   crossword?: CrosswordPuzzle; // completed時のみ設定
 }
 
-// XMLHttpRequestを使用したアップロード（進行状況追跡付き）
-const fetchWithProgress = (
+// R2リクエストを使用したAPI呼び出し
+const sendR2Request = async (
   url: string,
-  formData: FormData,
-  onProgress?: ProgressCallback
+  request: R2CrosswordRequest
 ): Promise<Response> => {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest()
-
-    // タイムアウト設定
-    xhr.timeout = API_TIMEOUT
-
-    // 進行状況の監視
-    if (onProgress) {
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable) {
-          const progress = Math.round((event.loaded / event.total) * 30) // アップロードは0-30%
-          onProgress(progress, 'ファイルアップロード中...')
-        }
-      }
-    }
-
-    // レスポンス処理
-    xhr.onload = () => {
-      const response = new Response(xhr.response, {
-        status: xhr.status,
-        statusText: xhr.statusText,
-        headers: new Headers({
-          'content-type': xhr.getResponseHeader('content-type') || ''
-        })
-      })
-      resolve(response)
-    }
-
-    // エラー処理
-    xhr.onerror = () => {
-      reject(new APIError('ネットワークエラーが発生しました', 0))
-    }
-
-    xhr.ontimeout = () => {
-      reject(new APIError('リクエストがタイムアウトしました', 0))
-    }
-
-    // リクエスト送信
-    xhr.open('POST', url)
-    xhr.send(formData)
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(request),
+    signal: AbortSignal.timeout(API_TIMEOUT)
   })
+
+  return response
 }
 
 // SSE進行状況追跡関数
 
-// メインのクロスワード生成API関数
-// セッション開始（軽量なレスポンスを即座に取得）
-async function startCrosswordGeneration(
+// R2ベースのクロスワード生成（ファイル→R2アップロード→API呼び出し）
+async function startR2CrosswordGeneration(
   urls: string[],
   files: File[],
-  onProgress?: ProgressCallback
+  onProgress?: ProgressCallback,
+  cancellationToken?: CancellationToken
 ): Promise<SessionResponse> {
   // 入力バリデーション
   validateInput(urls, files)
@@ -178,17 +165,46 @@ async function startCrosswordGeneration(
   console.log('generateCrossword: 生成準備中')
   onProgress?.(0, '生成準備中...')
 
-  // FormData作成
-  const formData = createFormData(urls, files)
+  let r2Files: R2FileRef[] = []
 
-  console.log(...formData.entries());
+  // ファイルがある場合はR2にアップロード
+  if (files.length > 0) {
+    console.log('generateCrossword: R2アップロード開始')
+
+    try {
+      // Step 1: アップロードURLを取得
+      onProgress?.(2, 'アップロードURLを取得中...')
+      const uploadUrlsResponse = await requestUploadUrls(files)
+
+      // Step 2: R2に並列アップロード (0-25%の進行状況)
+      onProgress?.(5, 'ファイルをR2にアップロード中...')
+      r2Files = await uploadAllFilesToR2(
+        files,
+        uploadUrlsResponse.upload_urls,
+        onProgress,
+        cancellationToken
+      )
+
+      console.log('generateCrossword: R2アップロード完了')
+      onProgress?.(25, 'ファイルアップロード完了、サーバーに送信中...')
+
+    } catch (error) {
+      if (error instanceof R2UploadError) {
+        throw new APIError(`ファイルアップロードエラー: ${error.message}`, 400)
+      }
+      throw error
+    }
+  }
+
+  // Step 3: R2ファイル参照をバックエンドに送信
+  const r2Request = createR2Request(urls, r2Files)
 
   console.log('generateCrossword: API呼び出し開始')
-  // API呼び出し（セッション開始）
-  const response = await fetchWithProgress(
-    `${API_BASE_URL}/generate-crossword`,
-    formData,
-    onProgress
+  onProgress?.(28, 'サーバーで処理開始...')
+
+  const response = await sendR2Request(
+    `${API_BASE_URL}/generate-crossword-r2`,
+    r2Request
   )
 
   console.log('generateCrossword: セッションレスポンス受信')
@@ -290,25 +306,31 @@ async function trackProgressAndGetResult(
   })
 }
 
-// メインのクロスワード生成関数
+// メインのクロスワード生成関数（R2ベース）
 export const generateCrossword = async (
   urls: string[],
   files: File[],
-  onProgress?: ProgressCallback
+  onProgress?: ProgressCallback,
+  cancellationToken?: CancellationToken
 ): Promise<CrosswordPuzzle> => {
   try {
-    // 1. セッション開始API呼び出し
-    const sessionResponse = await startCrosswordGeneration(urls, files, onProgress)
+    // 1. R2アップロード → セッション開始API呼び出し
+    const sessionResponse = await startR2CrosswordGeneration(urls, files, onProgress, cancellationToken)
 
     console.log('セッション開始完了:', sessionResponse.session_id)
-    onProgress?.(35, 'サーバーで処理中...')
+    onProgress?.(30, 'サーバーで処理中...')
 
-    // 2. 即座にSSE接続開始して結果を取得
+    // 2. 即座にSSE接続開始して結果を取得 (30-100%の進行状況)
     return await trackProgressAndGetResult(sessionResponse.session_id, onProgress)
 
   } catch (error) {
     if (error instanceof APIError) {
       throw error
+    }
+
+    if (error instanceof R2UploadError) {
+      // R2アップロードエラーをAPIエラーに変換
+      throw new APIError(`ファイルアップロード失敗: ${error.message}`, 400)
     }
 
     if (error instanceof Error) {

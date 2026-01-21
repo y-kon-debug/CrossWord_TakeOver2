@@ -231,6 +231,81 @@
   }
 }
 
+/* R2アップロード進行状況スタイル */
+.file-upload-status {
+  margin-top: 0.5rem;
+}
+
+.upload-status-text {
+  font-size: 0.8rem;
+  color: #6b7280;
+  margin-bottom: 0.25rem;
+}
+
+.upload-progress-bar {
+  width: 100%;
+  height: 4px;
+  background-color: #e5e7eb;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.upload-progress-fill {
+  height: 100%;
+  background-color: #3b82f6;
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+/* アップロード状態別のスタイル */
+.file-item.status-pending {
+  border-color: #f59e0b;
+  background-color: #fffbeb;
+}
+
+.file-item.status-uploading {
+  border-color: #3b82f6;
+  background-color: #eff6ff;
+}
+
+.file-item.status-uploading .upload-progress-fill {
+  background-color: #3b82f6;
+}
+
+.file-item.status-completed {
+  border-color: #10b981;
+  background-color: #f0fdf4;
+}
+
+.file-item.status-completed .upload-status-text {
+  color: #059669;
+  font-weight: 500;
+}
+
+.file-item.status-error {
+  border-color: #ef4444;
+  background-color: #fef2f2;
+}
+
+.file-item.status-error .upload-status-text {
+  color: #dc2626;
+  font-weight: 500;
+}
+
+/* アップロード中のアニメーション */
+.file-item.status-uploading .file-icon {
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
 /* アクセシビリティ */
 .file-drop-zone:focus-visible {
   outline: 2px solid #3b82f6;
