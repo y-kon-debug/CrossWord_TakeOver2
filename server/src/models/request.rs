@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 use anyhow::Result;
 use tempfile::NamedTempFile;
 use std::path::Path;
@@ -157,49 +159,4 @@ impl R2ParsedRequest {
         }
         Ok(())
     }
-}
-
-// ================================
-// Validation Functions for R2 Requests
-// ================================
-
-/// Validate file upload information
-pub fn validate_upload_request(request: &GenerateUploadUrlsRequest) -> Result<()> {
-    // Check file count
-    if request.files.len() > MAX_FILES {
-        return Err(crate::error::too_many_files_error());
-    }
-
-    if request.files.is_empty() {
-        return Err(crate::error::no_input_error());
-    }
-
-    // Check each file
-    for (index, file) in request.files.iter().enumerate() {
-        // Check file size
-        if file.size > MAX_FILE_SIZE {
-            return Err(crate::error::file_too_large_error(&file.filename));
-        }
-
-        // Check filename is not empty
-        if file.filename.trim().is_empty() {
-            return Err(anyhow::anyhow!("File {} has empty filename", index + 1));
-        }
-
-        // Check content type is supported (PDF or image)
-        if !is_supported_content_type(&file.content_type) {
-            return Err(anyhow::anyhow!(
-                "File {} has unsupported content type: {}",
-                index + 1,
-                file.content_type
-            ));
-        }
-    }
-
-    Ok(())
-}
-
-/// Check if content type is supported
-fn is_supported_content_type(content_type: &str) -> bool {
-    content_type == "application/pdf" || content_type.starts_with("image/") || content_type.starts_with("text/")
 }

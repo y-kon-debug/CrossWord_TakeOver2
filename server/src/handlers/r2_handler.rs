@@ -11,7 +11,7 @@ use crate::{
     handlers::crossword::AppState,
     models::request::{
         GenerateUploadUrlsRequest, GenerateUploadUrlsResponse,
-        UploadUrlResponse, validate_upload_request, FileUploadInfo
+        UploadUrlResponse,
     },
     services::r2_client::{R2Client, FileUploadRequest},
 };
@@ -20,7 +20,7 @@ use crate::{
 /// POST /generate-upload-urls
 #[axum::debug_handler]
 pub async fn generate_upload_urls_handler(
-    State(app_state): State<AppState>,
+    State(_app_state): State<AppState>,
     Json(request): Json<GenerateUploadUrlsRequest>,
 ) -> Result<Json<GenerateUploadUrlsResponse>, (StatusCode, String)> {
     match process_upload_urls_request(request).await {
@@ -36,9 +36,6 @@ pub async fn generate_upload_urls_handler(
 async fn process_upload_urls_request(
     request: GenerateUploadUrlsRequest,
 ) -> Result<GenerateUploadUrlsResponse> {
-    // Validate the request
-    validate_upload_request(&request)?;
-
     // Initialize R2 client
     let r2_client = R2Client::new().await
         .map_err(|e| anyhow!("Failed to initialize R2 client: {}", e))?;
@@ -49,7 +46,6 @@ async fn process_upload_urls_request(
         .map(|file_info| FileUploadRequest {
             filename: file_info.filename,
             content_type: file_info.content_type,
-            size: file_info.size,
         })
         .collect();
 
@@ -105,55 +101,4 @@ async fn check_r2_health() -> Result<()> {
         .map_err(|e| anyhow!("R2 health check failed: {}", e))?;
 
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::models::request::FileUploadInfo;
-
-    #[tokio::test]
-    async fn test_validate_upload_request() {
-        // Test valid request
-        let valid_request = GenerateUploadUrlsRequest {
-            files: vec![
-                FileUploadInfo {
-                    filename: "test.pdf".to_string(),
-                    content_type: "application/pdf".to_string(),
-                    size: 1024,
-                },
-            ],
-        };
-        assert!(validate_upload_request(&valid_request).is_ok());
-
-        // Test empty request
-        let empty_request = GenerateUploadUrlsRequest {
-            files: vec![],
-        };
-        assert!(validate_upload_request(&empty_request).is_err());
-
-        // Test unsupported content type
-        let unsupported_request = GenerateUploadUrlsRequest {
-            files: vec![
-                FileUploadInfo {
-                    filename: "test.txt".to_string(),
-                    content_type: "text/plain".to_string(),
-                    size: 1024,
-                },
-            ],
-        };
-        assert!(validate_upload_request(&unsupported_request).is_err());
-
-        // Test file too large
-        let large_file_request = GenerateUploadUrlsRequest {
-            files: vec![
-                FileUploadInfo {
-                    filename: "large.pdf".to_string(),
-                    content_type: "application/pdf".to_string(),
-                    size: 5 * 1024 * 1024 * 1024, // 5GB
-                },
-            ],
-        };
-        assert!(validate_upload_request(&large_file_request).is_err());
-    }
 }

@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 use anyhow::anyhow;
 use axum::{http::StatusCode, response::Json};
 use serde_json::{json, Value};

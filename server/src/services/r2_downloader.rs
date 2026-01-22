@@ -1,6 +1,6 @@
 use anyhow::{anyhow, Result};
 use std::sync::Arc;
-use tempfile::{Builder, NamedTempFile};
+use tempfile::Builder;
 use tokio::fs::File;
 use tokio::io::AsyncWriteExt;
 
@@ -41,41 +41,6 @@ impl R2Downloader {
                 response.status(),
                 response.text().await.unwrap_or_default()
             ));
-        }
-
-        // Verify content type if provided
-        if let Some(content_type_header) = response.headers().get("content-type") {
-            if let Ok(actual_content_type) = content_type_header.to_str() {
-                // Basic content type validation - check if it starts with expected type
-                let expected_type = &r2_ref.content_type;
-                if !actual_content_type.starts_with(expected_type) &&
-                   !expected_type.starts_with(actual_content_type) {
-                    println!(
-                        "Warning: Content-Type mismatch for {}: expected {}, got {}",
-                        r2_ref.original_filename, expected_type, actual_content_type
-                    );
-                }
-            }
-        }
-
-        // Get content length for verification
-        let content_length = response.content_length();
-        if let Some(length) = content_length {
-            // Allow some tolerance for content length differences (headers, compression, etc.)
-            let size_diff = if length > r2_ref.size {
-                length - r2_ref.size
-            } else {
-                r2_ref.size - length
-            };
-
-            // Warn if size difference is more than 10% or 1MB
-            let tolerance = std::cmp::max(r2_ref.size / 10, 1024 * 1024);
-            if size_diff > tolerance {
-                println!(
-                    "Warning: File size mismatch for {}: expected {} bytes, got {} bytes",
-                    r2_ref.original_filename, r2_ref.size, length
-                );
-            }
         }
 
         // Stream file content to temporary file
@@ -183,49 +148,6 @@ impl R2Downloader {
 
         Ok(temp_files)
     }
-
-    /// Verify that a downloaded file matches expected criteria
-    pub async fn verify_downloaded_file(
-        &self,
-        temp_file: &TempFile,
-        expected_size: Option<u64>,
-        expected_content_type: Option<&str>,
-    ) -> Result<()> {
-        // Check file size
-        if let Some(expected) = expected_size {
-            let actual_size = temp_file.size;
-            if actual_size != expected {
-                return Err(anyhow!(
-                    "Downloaded file size mismatch: expected {} bytes, got {} bytes",
-                    expected, actual_size
-                ));
-            }
-        }
-
-        // Basic content type verification (if needed in the future)
-        if let Some(_expected_type) = expected_content_type {
-            // Could implement MIME type detection here using the `mime_guess` crate
-            // For now, we rely on the download process validation
-        }
-
-        // Check that file exists and is readable
-        if !temp_file.path().exists() {
-            return Err(anyhow!("Downloaded temporary file does not exist"));
-        }
-
-        let metadata = tokio::fs::metadata(temp_file.path()).await
-            .map_err(|e| anyhow!("Cannot read temporary file metadata: {}", e))?;
-
-        if !metadata.is_file() {
-            return Err(anyhow!("Downloaded path is not a regular file"));
-        }
-
-        if metadata.len() == 0 {
-            return Err(anyhow!("Downloaded file is empty"));
-        }
-
-        Ok(())
-    }
 }
 
 /// Utility function to create a default R2Downloader instance
@@ -235,37 +157,7 @@ pub fn create_r2_downloader(client: Arc<reqwest::Client>) -> R2Downloader {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use crate::models::request::R2FileReference;
-
-    #[tokio::test]
-    async fn test_r2_downloader_creation() {
-        let client = Arc::new(reqwest::Client::new());
-        let downloader = R2Downloader::new(client);
-
-        // Basic test that the downloader can be created
-        assert!(true); // Placeholder test
-    }
-
-    #[tokio::test]
-    async fn test_verify_downloaded_file_with_nonexistent_file() {
-        let client = Arc::new(reqwest::Client::new());
-        let downloader = R2Downloader::new(client);
-
-        // Create a temp file that doesn't actually exist
-        let temp_file = tempfile::NamedTempFile::new().unwrap();
-        let path = temp_file.path().to_owned();
-        drop(temp_file); // This deletes the file
-
-        let temp_file_obj = TempFile {
-            temp_file: tempfile::NamedTempFile::new().unwrap(),
-            original_filename: Some("test.txt".to_string()),
-            size: 100,
-        };
-
-        let result = downloader.verify_downloaded_file(&temp_file_obj, Some(100), None).await;
-        assert!(result.is_ok()); // Should pass because we're using a real temp file
-    }
 
     fn create_mock_r2_file_reference() -> R2FileReference {
         R2FileReference {

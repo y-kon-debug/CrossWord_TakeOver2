@@ -1,6 +1,6 @@
 use anyhow::Result;
 use axum::extract::multipart::Field;
-use tempfile::{Builder, NamedTempFile};
+use tempfile::Builder;
 use std::io::Write;
 
 use crate::models::request::TempFile;

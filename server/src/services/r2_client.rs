@@ -3,8 +3,7 @@ use aws_config::{BehaviorVersion, Region};
 use aws_credential_types::Credentials;
 use aws_sdk_s3::{
     config::{Builder as ConfigBuilder},
-    presigning::{PresigningConfig, PresigningConfigBuilder},
-    types::{ObjectCannedAcl},
+    presigning::PresigningConfigBuilder,
     Client as S3Client,
 };
 use std::{env, time::Duration};
@@ -27,7 +26,6 @@ pub struct UploadUrlInfo {
 pub struct FileUploadRequest {
     pub filename: String,
     pub content_type: String,
-    pub size: u64,
 }
 
 impl R2Client {
@@ -93,24 +91,17 @@ impl R2Client {
         let file_id = Uuid::new_v4().to_string();
         let object_key = self.generate_object_key(&file_id, &file_request.filename);
 
-        // Configure presigning for uploads (15 minutes expiry)
-        let upload_presigning_config = PresigningConfigBuilder::default()
-            .expires_in(Duration::from_secs(15 * 60)) // 15 minutes
-            .build()?;
-
-        // Configure presigning for downloads (1 hour expiry for backend processing)
-        let download_presigning_config = PresigningConfigBuilder::default()
-            .expires_in(Duration::from_secs(60 * 60)) // 1 hour
-            .build()?;
-
         // Generate presigned PUT URL for upload
         let put_object_request = self.client
             .put_object()
             .bucket(&self.bucket_name)
             .key(&object_key)
             .content_type(&file_request.content_type);
-            // .content_length(file_request.size as i64)
-            // .acl(ObjectCannedAcl::PublicRead); // Allow public access
+
+        // Configure presigning for uploads (15 minutes expiry)
+        let upload_presigning_config = PresigningConfigBuilder::default()
+            .expires_in(Duration::from_secs(15 * 60)) // 15 minutes
+            .build()?;
 
         let upload_url = put_object_request
             .presigned(upload_presigning_config)
@@ -123,6 +114,11 @@ impl R2Client {
             .get_object()
             .bucket(&self.bucket_name)
             .key(&object_key);
+
+        // Configure presigning for downloads (1 hour expiry for backend processing)
+        let download_presigning_config = PresigningConfigBuilder::default()
+            .expires_in(Duration::from_secs(60 * 60)) // 1 hour
+            .build()?;
 
         let download_url = get_object_request
             .presigned(download_presigning_config)
@@ -159,23 +155,6 @@ impl R2Client {
             .to_string()
     }
 
-    /// Delete a file from R2 (used for cleanup)
-    pub async fn delete_file(&self, file_id: &str) -> Result<()> {
-        // Note: In practice, R2 lifecycle rules handle deletion automatically after 1 day
-        // This method is provided for manual cleanup if needed
-        let object_key = format!("uploads/{}", file_id);
-
-        self.client
-            .delete_object()
-            .bucket(&self.bucket_name)
-            .key(&object_key)
-            .send()
-            .await
-            .map_err(|e| anyhow!("Failed to delete file from R2: {}", e))?;
-
-        Ok(())
-    }
-
     /// Check if the R2 connection is working
     pub async fn health_check(&self) -> Result<()> {
         self.client
@@ -193,10 +172,27 @@ impl R2Client {
 mod tests {
     use super::*;
 
+    fn get_s3_client() -> S3Client {
+        let credentials = Credentials::new(
+            "",
+            "",
+            None,
+            None,
+            "r2-client"
+        );
+
+        let config = ConfigBuilder::new()
+            .endpoint_url("https://dummy_endpoint")
+            .credentials_provider(credentials)
+            .build();
+
+        S3Client::from_conf(config)
+    }
+
     #[test]
     fn test_sanitize_filename() {
         let client = R2Client {
-            client: todo!(),
+            client: get_s3_client(),
             bucket_name: "test".to_string(),
         };
 
@@ -209,7 +205,7 @@ mod tests {
     #[test]
     fn test_generate_object_key() {
         let client = R2Client {
-            client: todo!(),
+            client: get_s3_client(),
             bucket_name: "test".to_string(),
         };
 
