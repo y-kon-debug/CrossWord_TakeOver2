@@ -76,10 +76,10 @@ impl Action {
     const EXPAND_STATE_WEIGHT: ScoreT = -20;  // 緩和: -50 → -20 (60%削減)
     const IMPORTANCE_WEIGHT: ScoreT = 100;
     const SIZE_BONUS_WEIGHT: ScoreT = 100;     // 新規: 盤面サイズボーナス重み
-    const DENSITY_BONUS_WEIGHT: ScoreT = 50;  // 新規: 密度ボーナス重み
+    // const DENSITY_BONUS_WEIGHT: ScoreT = 50;  // 新規: 密度ボーナス重み
     const WORD_LENGTH_WEIGHT: ScoreT = 100; // 1文字につき100点
-    const LAST_N_PENALTY: ScoreT = -500;
-    const KATAKANA_N: u8 = 46;
+    // const LAST_N_PENALTY: ScoreT = -500;
+    // const KATAKANA_N: u8 = 46;
     // const CHAR_WEIGHT: ScoreT = 3;
 }
 
@@ -349,10 +349,10 @@ impl State {
             ret += (word_len * word_len) as ScoreT * Action::WORD_LENGTH_WEIGHT;
         }
 
-        // 末尾が「ん」である単語を使おうとするとペナルティ (拡張できなくなるので)
-        if self.shared_data.words[a.word_index].last().unwrap_or(&Action::KATAKANA_N) == &Action::KATAKANA_N {
-            ret -= Action::LAST_N_PENALTY;
-        }
+        // // 末尾が「ん」である単語を使おうとするとペナルティ (拡張できなくなるので)
+        // if self.shared_data.words[a.word_index].last().unwrap_or(&Action::KATAKANA_N) == &Action::KATAKANA_N {
+        //     ret -= Action::LAST_N_PENALTY;
+        // }
         ret
     }
 
