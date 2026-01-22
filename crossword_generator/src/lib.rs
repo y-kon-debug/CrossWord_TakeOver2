@@ -13,19 +13,19 @@ mod clue;
 
 pub use kana::{katakana_to_int, int_to_katakana};
 pub use types::{Cell, Clue, CrosswordPuzzle, Position, Size, Clues, AdditionalHint};
-use clue::generate_clue;
+pub use clue::generate_clue;
 
-use crate::types::Word;
+pub use crate::types::Word;
 
 // 型定義
 type ScoreT = i64;
-type Dir = bool;
+pub type Dir = bool;
 
 // 定数
 const CHAR_BEGIN: u8 = 1; // ア == CHAR_BEGIN == 1
 // const CHAR_NUM: u8 = 81; // カタカナの数
-const RIGHT: Dir = false;
-const DOWN: Dir = true;
+pub const RIGHT: Dir = false;
+pub const DOWN: Dir = true;
 
 // ヘルパー関数
 fn rand_int(l: i64, r: i64) -> i64 {
