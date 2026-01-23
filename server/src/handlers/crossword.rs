@@ -236,8 +236,9 @@ async fn process_r2_crossword_request_internal(
         });
     let text_counts = analyzed_texts.len() as f64;
 
-    let mut unfiltered_tokens_with_text: Vec<(Token, String)> = Vec::new();
-    for (text, remote_tokens) in texts.iter().zip(analyzed_texts.iter()) {
+    // TokenとTokenを抜き出したものとtextへのindexを持つ
+    let mut unfiltered_tokens_with_text: Vec<(Token, usize)> = Vec::new();
+    for (index, remote_tokens) in analyzed_texts.iter().enumerate() {
         for remote_token in &remote_tokens.tokens {
             let dn: f64 = remote_tokens.tokens
                 .iter()
@@ -265,14 +266,9 @@ async fn process_r2_crossword_request_internal(
                 importance: importance,
                 positions: positions,
             };
-            unfiltered_tokens_with_text.push((token, text.clone()));
+            unfiltered_tokens_with_text.push((token, index));
         }
     }
-
-    let unfiltered_tokens: Vec<Token> = unfiltered_tokens_with_text
-        .iter()
-        .map(|(token, _)| token.clone())
-        .collect();
 
     // トークンフィルタリング開始
     progress.update("word_analysis_filtering", "Filtering tokens...");
@@ -306,11 +302,16 @@ async fn process_r2_crossword_request_internal(
     // Step 6: Extract context for each token
     progress.update("word_analysis_context", "Extracting context...");
     println!("Extracting context for tokens...");
-    let contexts = extract_contexts_for_tokens(&filtered_tokens_with_text);
+    let contexts = tokens.iter().map(|_| 0usize).collect();// extract_contexts_for_tokens(&filtered_tokens_with_text);
 
     // Step 7: Generate crossword puzzle
     println!("Generating crossword puzzle...");
-    let crossword_result = generate_crossword(tokens, contexts, progress).await?;
+    let crossword_result = generate_crossword(
+        tokens,
+        contexts,
+        texts,
+        progress
+    ).await?;
 
     println!("R2-based crossword generation completed successfully");
 

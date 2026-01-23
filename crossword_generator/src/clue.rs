@@ -1,6 +1,4 @@
-use crate::types::Word;
-
-use std::error::Error;
+use anyhow::{anyhow, Result};
 use async_openai::{
     Client, traits::RequestOptionsBuilder, types::chat::{
         ChatCompletionRequestAssistantMessage,
@@ -8,10 +6,10 @@ use async_openai::{
     }
 };
 
-pub async fn generate_clue(word: &Word, word_surface: &str, context: &str) -> Result<String, Box<dyn Error + 'static>> {
+pub async fn generate_clue(reading: &str, word_surface: &str, context: &str) -> Result<String> {
     let client = Client::new();
 
-    println!{"crossword_generator: generating clue for {}({})", word_surface, word.reading};
+    println!{"crossword_generator: generating clue for {}({})", word_surface, reading};
 
     let request = CreateChatCompletionRequestArgs::default()
         .max_completion_tokens(4096u32)
@@ -32,7 +30,7 @@ pub async fn generate_clue(word: &Word, word_surface: &str, context: &str) -> Re
             )
             .into(),
             ChatCompletionRequestUserMessage::from(
-                format!{"単語: {}({})\n周辺文章: {}", word_surface, word.reading, context}
+                format!{"単語: {}({})\n周辺文章: {}", word_surface, reading, context}
             ).into(),
         ])
         .build()?;
@@ -57,7 +55,7 @@ pub async fn generate_clue(word: &Word, word_surface: &str, context: &str) -> Re
             Ok(clue_text.clone())
         }
         None => {
-            Err("No clue text provided.".to_string().into())
+            Err(anyhow!("No clue text provided."))
         }
     }
 }

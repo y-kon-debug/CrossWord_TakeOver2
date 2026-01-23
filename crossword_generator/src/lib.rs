@@ -1,9 +1,11 @@
+use anyhow::Result;
 use futures::future::join_all;
 use rand::Rng;
 use std::cmp::{max, min};
 use std::collections::BinaryHeap;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
+use std::ops::{Range, RangeBounds};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -12,7 +14,7 @@ mod types;
 mod clue;
 
 pub use kana::{katakana_to_int, int_to_katakana};
-pub use types::{Cell, Clue, CrosswordPuzzle, Position, Size, Clues, AdditionalHint};
+pub use types::{Cell, DraftClue, Clue, DraftCrosswordPuzzle, CrosswordPuzzle, Position, Size, DraftClues, Clues, AdditionalHint};
 pub use clue::generate_clue;
 
 pub use crate::types::Word;
@@ -45,7 +47,8 @@ fn is_range_2d<T: PartialOrd>(x: T, y: T, xl: T, yl: T, xr: T, yr: T) -> bool {
 pub struct SharedWordData {
     pub words: Vec<Vec<u8>>,
     pub word_surfaces: Vec<String>,
-    pub contexts: Vec<String>,
+    // pub contexts: Vec<String>,
+    pub contexts: Vec<(usize, Range<usize>)>,
     pub importances: Vec<f64>,
 }
 
@@ -53,7 +56,8 @@ impl SharedWordData {
     pub fn new(
         words: Vec<Vec<u8>>,
         word_surfaces: Vec<String>,
-        contexts: Vec<String>,
+        // contexts: Vec<String>,
+        contexts: Vec<(usize, Range<usize>)>,
         importances: Vec<f64>,
     ) -> Self {
         Self { words, word_surfaces, contexts, importances }
@@ -568,9 +572,8 @@ impl State {
         words
     }
 
-    // JSON形式でクロスワードパズルを出力
-    // pub async fn to_json(&self) -> Result<String, Box<dyn std::error::Error>> {
-    pub async fn to_json(&self) -> Result<CrosswordPuzzle, Box<dyn std::error::Error + 'static>> {
+    // State -> DraftCrosswordPuzzle
+    pub async fn to_draft(&self) -> Result<DraftCrosswordPuzzle> {
         // 単語の開始位置を特定
         let words = self.find_words();
         let mut number_grid = vec![vec![0u32; self.w]; self.h];
@@ -607,88 +610,39 @@ impl State {
             grid.push(row);
         }
 
-        // ヒントを作成
-        let mut across_clues = Vec::new();
-        let mut down_clues = Vec::new();
-
-        // 並列でヒント生成を実行
-        let clue_futures: Vec<_> = words.iter()
-            .map(|word| {
-                let reading_as_num = katakana_to_int(&word.reading);
-                let word_index = self.shared_data.words.iter().position(|x| **x == reading_as_num.clone());
-
-                async move {
-                    let clue_text: String = match word_index {
-                        Some(index) => {
-                            match generate_clue(&word, &self.shared_data.word_surfaces[index], &self.shared_data.contexts[index]).await {
-                                Ok(t) => {
-                                    if t.is_empty() {
-                                        "ヒント文の生成に失敗しました: ヒント文が空文字列でした".to_string()
-                                    }
-                                    else {
-                                        t
-                                    }
-                                },
-                                Err(e) => {
-                                    eprintln!{"{}", e};
-                                    format!{"ヒント文の生成に失敗しました: {}", e}
-                                }
-                            }
-                        }
-                        None => "ヒント文の生成に失敗しました: readingが一致するtokenを発見できませんでした".to_string()
-                    };
-
-                    let additional_hint = match word_index {
-                        Some(index) => {
-                            Some(AdditionalHint {
-                                hint_type: "text".to_string(),
-                                content: self.shared_data.contexts[index].clone(),
-                                title: Some("Context".to_string()),
-                                description: None,
-                            })
-                        }
-                        None => None
-                    };
-
-                    (clue_text, additional_hint)
-                }
-            })
-            .collect();
-
-        // 並列でヒント生成を実行
-        let clue_results: Vec<(String, Option<AdditionalHint>)> = join_all(clue_futures).await;
-
-        // 結果を処理してClueオブジェクトを作成
-        for (word, (clue_text, additional_hint)) in words.iter().zip(clue_results.iter()) {
+        let mut draft_clues = Vec::new();
+        for word in words.iter() {
             let number = number_grid[word.start_position.y as usize][word.start_position.x as usize];
 
-            let clue = Clue {
+            let reading_as_num = katakana_to_int(&word.reading);
+            let word_index = self.shared_data.words.iter().position(|x| **x == reading_as_num.clone());
+            let context_position = match word_index {
+                Some(index) => self.shared_data.contexts[index].clone(),
+                None => (9999usize, 0..0),
+            };
+            let word_surface = match word_index {
+                Some(index) => self.shared_data.word_surfaces[index].clone(),
+                None => "".to_string(),
+            };
+
+            let draft_clue = DraftClue {
                 number,
-                text: clue_text.clone(),
                 answer: word.reading.clone(),
+                surface: word_surface,
                 start_position: word.start_position.clone(),
                 length: word.reading.chars().count() as u32,
                 direction: if word.direction == RIGHT { "across".to_string() } else { "down".to_string() },
-                additional_hint: additional_hint.clone(),
+                context_position: context_position,
             };
-
-            if word.direction == RIGHT {
-                across_clues.push(clue);
-            } else {
-                down_clues.push(clue);
-            }
+            draft_clues.push(draft_clue);
         }
-
-        // 番号順にソート
-        across_clues.sort_by_key(|c| c.number);
-        down_clues.sort_by_key(|c| c.number);
 
         let now = SystemTime::now();
         let timestamp = now.duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs();
 
-        let puzzle = CrosswordPuzzle {
+        let puzzle = DraftCrosswordPuzzle {
             id: timestamp.to_string(),
             title: timestamp.to_string(),
             size: Size {
@@ -696,14 +650,10 @@ impl State {
                 height: self.h as u32,
             },
             grid,
-            clues: Clues {
-                across: across_clues,
-                down: down_clues,
-            },
+            draft_clues: draft_clues,
             language: "ja".to_string(),
         };
 
-        // Ok(serde_json::to_string_pretty(&puzzle)?)
         Ok(puzzle)
     }
 }
@@ -729,7 +679,14 @@ impl Ord for State {
 }
 
 // ビームサーチ
-pub fn beamsearch(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, contexts: Vec<String>, importances: Vec<f64>, beam_width: usize, beam_depth: usize) -> State {
+pub fn beamsearch(
+    words: Vec<Vec<u8>>,
+    word_surfaces: Vec<String>,
+    contexts: Vec<(usize, Range<usize>)>,
+    importances: Vec<f64>,
+    beam_width: usize,
+    beam_depth: usize
+) -> State {
     let n = words.len();
     let mut pq = BinaryHeap::new();
 
