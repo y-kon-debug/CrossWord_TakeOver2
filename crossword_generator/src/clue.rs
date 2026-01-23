@@ -9,7 +9,7 @@ use async_openai::{
 pub async fn generate_clue(reading: &str, word_surface: &str, context: &str) -> Result<String> {
     let client = Client::new();
 
-    println!{"crossword_generator: generating clue for {}({})", word_surface, reading};
+    // println!{"crossword_generator: generating clue for {}({}), context: {}", word_surface, reading, context};
 
     let request = CreateChatCompletionRequestArgs::default()
         .max_completion_tokens(4096u32)

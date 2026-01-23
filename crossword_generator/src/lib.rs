@@ -77,13 +77,12 @@ struct Action {
 
 impl Action {
     const OVERLAP_WEIGHT: ScoreT = 1000;
-    const EXPAND_STATE_WEIGHT: ScoreT = -20;  // 緩和: -50 → -20 (60%削減)
-    const IMPORTANCE_WEIGHT: ScoreT = 100;
+    const EXPAND_STATE_WEIGHT: ScoreT = -50;  // 緩和: -50 → -20 (60%削減)
+    const IMPORTANCE_WEIGHT: ScoreT = 250;
     const SIZE_BONUS_WEIGHT: ScoreT = 100;     // 新規: 盤面サイズボーナス重み
+    const OVER_SIZE_WEIGHT: ScoreT = -2500;
     // const DENSITY_BONUS_WEIGHT: ScoreT = 50;  // 新規: 密度ボーナス重み
     const WORD_LENGTH_WEIGHT: ScoreT = 100; // 1文字につき100点
-    // const LAST_N_PENALTY: ScoreT = -500;
-    // const KATAKANA_N: u8 = 46;
     // const CHAR_WEIGHT: ScoreT = 3;
 }
 
@@ -349,14 +348,10 @@ impl State {
         ret += Action::IMPORTANCE_WEIGHT * importance;
 
         let word_len = self.shared_data.words[a.word_index].len();
-        if word_len >= 3 {
-            ret += (word_len * word_len) as ScoreT * Action::WORD_LENGTH_WEIGHT;
+        if word_len >= 2 {
+            ret += std::cmp::min(word_len * word_len, 25) as ScoreT * Action::WORD_LENGTH_WEIGHT;
         }
 
-        // // 末尾が「ん」である単語を使おうとするとペナルティ (拡張できなくなるので)
-        // if self.shared_data.words[a.word_index].last().unwrap_or(&Action::KATAKANA_N) == &Action::KATAKANA_N {
-        //     ret -= Action::LAST_N_PENALTY;
-        // }
         ret
     }
 
@@ -457,9 +452,17 @@ impl State {
         let word_count_bonus = (used_word_count as f64 * 200.0) as ScoreT; // 単語1個につき200点
         eval += word_count_bonus;
 
-        // 盤面サイズボーナス
-        let size_bonus = if used_word_count > 0 { ((self.h * self.w) as f64 * Action::SIZE_BONUS_WEIGHT as f64) as ScoreT } else { 0 as ScoreT };
-        eval += size_bonus;
+        // // 盤面サイズボーナス
+        // let size_bonus = if used_word_count > 0 { ((self.h * self.w) as f64 * Action::SIZE_BONUS_WEIGHT as f64) as ScoreT } else { 0 as ScoreT };
+        // eval += size_bonus;
+
+        if self.h > 10 {
+            eval += (self.h - 10usize) as ScoreT * Action::OVER_SIZE_WEIGHT;
+        }
+
+        if self.w > 10 {
+            eval += (self.w - 10usize) as ScoreT * Action::OVER_SIZE_WEIGHT;
+        }
 
         eval += (importance_weight as f64 * used_importance_sum) as ScoreT;
 

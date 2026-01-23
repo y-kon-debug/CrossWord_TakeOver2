@@ -3,6 +3,8 @@ use reqwest::Client;
 use scraper::{Html, Selector};
 use url::Url;
 
+use crate::format_text;
+
 /// Extract text from a web URL.
 ///
 /// This function fetches HTML content from the given URL and extracts readable text content.
@@ -38,7 +40,9 @@ pub async fn extract_from_url(url: &str) -> Result<String> {
     // Extract text from HTML
     let extracted_text = extract_text_from_html(&html_content)?;
 
-    Ok(extracted_text)
+    let formated_text = format_text(&extracted_text);
+
+    Ok(formated_text)
 }
 
 /// Validate and parse URL.
@@ -140,9 +144,7 @@ fn extract_text_from_html(html: &str) -> Result<String> {
         return Err(anyhow!("No readable text content found in HTML"));
     }
 
-    // Join all text parts with double newlines for paragraph separation
-    let extracted_text = text_parts.join("\n\n");
-
+    let extracted_text = text_parts.join("");
     Ok(extracted_text)
 }
 

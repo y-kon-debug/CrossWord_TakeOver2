@@ -2,7 +2,7 @@ use futures::future::join_all;
 use std::ops::Range;
 
 use anyhow::{anyhow, Result};
-use crossword_generator::{beamsearch, generate_clue, katakana_to_int};
+use crossword_generator::{beamsearch, generate_clue, katakana_to_int, int_to_katakana};
 use crossword_generator::{AdditionalHint, Clue, Clues, CrosswordPuzzle};
 
 use crate::model::analyzer::Token;
@@ -15,7 +15,6 @@ const BEAM_DEPTH: usize = 15;
 /// Generate crossword puzzle from tokens with contexts
 pub(crate) async fn generate_crossword(
     tokens: Vec<Token>,
-    context_indexes: Vec<usize>,
     context_texts: Vec<String>,
     progress: &ProgressTracker,
 ) -> Result<CrosswordPuzzle> {
@@ -25,14 +24,16 @@ pub(crate) async fn generate_crossword(
         return Err(anyhow!("No tokens available for crossword generation"));
     }
 
-    // Validate that contexts match tokens
-    if context_indexes.len() != tokens.len() {
-        return Err(anyhow!("Context count ({}) does not match token count ({})", context_indexes.len(), tokens.len()));
-    }
-
     // Convert tokens to the format expected by crossword_generator
-    let contexts = combine_contexts(context_indexes, &tokens);
-    let (reading, surface, importances) = to_vec_triple(tokens);
+    let (reading, surface, importances, contexts) = to_vec_triple(tokens);
+
+    /* 周辺文章位置ズレデバッグ用 */
+    // for (index, s) in surface.iter().enumerate() {
+    //     let context = contexts[index].clone();
+    //     let c: Vec<char> = context_texts[context.0].chars().collect();
+    //     let cc = &c[context.1];
+    //     println!{"{}({}): {:?}", s, int_to_katakana(&reading[index]), cc};
+    // }
 
     // Validate that we have words to work with
     if reading.is_empty() || surface.is_empty() || importances.is_empty() {
@@ -59,6 +60,8 @@ pub(crate) async fn generate_crossword(
                         let start = word_position.start.saturating_sub(CONTEXT_RADIUS);
                         let end = std::cmp::min(word_position.end + CONTEXT_RADIUS, context_chars.len());
 
+                        /* 周辺文章位置ズレデバッグ用 */
+                        // println!{"{}({}) {:?}", draft_clue.surface, draft_clue.answer, &context_chars[word_position.start..word_position.end]};
                         context_text = context_chars[start..end].iter().collect();
                         Some(AdditionalHint {
                             hint_type: "text".to_string(),
@@ -120,26 +123,11 @@ pub(crate) async fn generate_crossword(
     Ok(crossword_board)
 }
 
-fn combine_contexts(context_indexes: Vec<usize>, tokens: &Vec<Token>) -> Vec<(usize, Range<usize>)> {
-    context_indexes
-        .into_iter()
-        .zip(tokens.iter())
-        .map(|x| {
-            (
-                x.0,
-                x.1
-                    .positions[0]
-                    .char_range
-                    .clone()
-            )
-        })
-        .collect()
-}
-
-fn to_vec_triple(tokens: Vec<Token>) -> (Vec<Vec<u8>>, Vec<String>, Vec<f64>) {
+fn to_vec_triple(tokens: Vec<Token>) -> (Vec<Vec<u8>>, Vec<String>, Vec<f64>, Vec<(usize, Range<usize>)>) {
     let mut surface: Vec<String> = Vec::new();
     let mut reading: Vec<Vec<u8>> = Vec::new();
     let mut importances: Vec<f64> = Vec::new();
+    let mut contexts: Vec<(usize, Range<usize>)> = Vec::new();
 
     tokens
         .iter()
@@ -149,8 +137,9 @@ fn to_vec_triple(tokens: Vec<Token>) -> (Vec<Vec<u8>>, Vec<String>, Vec<f64>) {
                 surface.push(token.word.to_string());
                 reading.push(katakana_to_int(&token.katakana));
                 importances.push(token.importance);
+                contexts.push((token.positions[0].text_index, token.positions[0].char_range.clone()));
             }
         });
 
-    (reading, surface, importances)
+    (reading, surface, importances, contexts)
 }

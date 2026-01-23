@@ -9,7 +9,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use crate::{
     error::error_to_response,
-    model::analyzer::{Position, RemoteTokens, Token},
+    model::analyzer::{ContextPosition, RemoteTokens, Token},
     models::{
         request::{R2CrosswordRequest, R2ParsedRequest},
         response::SessionResponse,
@@ -158,8 +158,21 @@ async fn process_r2_crossword_request_internal(
 
     let mut analyzed_texts: Vec<RemoteTokens> = Vec::new();
     for text in &texts {
+        // println!{"{}", text};
         match analyze_text(&client, text.clone()).await {
-            Ok(remote_tokens) => analyzed_texts.push(remote_tokens),
+            Ok(remote_tokens) => {
+
+                /* 周辺文章位置ズレデバッグ用 */
+                // let text_char: Vec<char> = text.chars().collect();
+                
+                // for token in &remote_tokens.tokens {
+                //     let range = token.positions[0].char_start..token.positions[0].char_end;
+                //     let ex = &text_char[range];
+                //     println!{"{}({}), {:?}", token.word, token.katakana, ex};
+                // }
+
+                analyzed_texts.push(remote_tokens)
+            },
             Err(_) => {},
         };
     }
@@ -187,8 +200,9 @@ async fn process_r2_crossword_request_internal(
     let text_counts = analyzed_texts.len() as f64;
 
     // TokenとTokenを抜き出したものとtextへのindexを持つ
-    let mut unfiltered_tokens_with_text: Vec<(Token, usize)> = Vec::new();
+    let mut unfiltered_tokens_with_text: Vec<Token> = Vec::new();
     for (index, remote_tokens) in analyzed_texts.iter().enumerate() {
+        // let text_char: Vec<char> = texts[index].chars().collect();
         for remote_token in &remote_tokens.tokens {
             let dn: f64 = remote_tokens.tokens
                 .iter()
@@ -199,13 +213,14 @@ async fn process_r2_crossword_request_internal(
                 remote_token.count as f64 / dn
             } else {
                 let tf = remote_token.count as f64 / dn;
-            let idf = (text_counts / *document_frequency.get(&remote_token.word).unwrap_or(&1u32) as f64).log2();
+                let idf = (text_counts / *document_frequency.get(&remote_token.word).unwrap_or(&1u32) as f64).log2();
                 tf * idf
             };
 
             let positions = remote_token.positions
                 .iter()
-                .map(|x| Position{
+                .map(|x| ContextPosition{
+                    text_index: index,
                     char_range: x.char_start..x.char_end,
                     byte_range: x.byte_start..x.byte_end,
                 })
@@ -216,7 +231,9 @@ async fn process_r2_crossword_request_internal(
                 importance: importance,
                 positions: positions,
             };
-            unfiltered_tokens_with_text.push((token, index));
+            // let ex = &text_char[token.positions[0].char_range.clone()];
+            // println!{"{}({}), {:?}", token.word, token.katakana, ex};
+            unfiltered_tokens_with_text.push(token);
         }
     }
 
@@ -225,20 +242,20 @@ async fn process_r2_crossword_request_internal(
 
     // importance値の偏差値を計算する
     let token_count = unfiltered_tokens_with_text.len() as f64;
-    let mean: f64 = unfiltered_tokens_with_text.iter().map(|x| x.0.importance).sum::<f64>() / token_count;
+    let mean: f64 = unfiltered_tokens_with_text.iter().map(|x| x.importance).sum::<f64>() / token_count;
 
     // 標準偏差 s = sqrt{1/n \sum{(x_i - mean)^2}}
     let s = unfiltered_tokens_with_text
         .iter()
-        .map(|x| (x.0.importance - mean).powf(2.0) / token_count)
+        .map(|x| (x.importance - mean).powf(2.0) / token_count)
         .sum::<f64>()
         .sqrt();
 
-    let filtered_tokens_with_text: Vec<(Token, usize)> = unfiltered_tokens_with_text
+    let filtered_tokens_with_text: Vec<Token> = unfiltered_tokens_with_text
         .into_iter()
-        .filter(|(x, _)| x.katakana.chars().count() >= 2)
-        .filter(|(x, _)| x.word.chars().count() > 1)
-        .filter(|(x, _)| {
+        .filter(|x| x.katakana.chars().count() >= 2)
+        .filter(|x| x.word.chars().count() > 1)
+        .filter(|x| {
             let d = 10f64 * (x.importance - mean) / s + 50f64;
             50f64 <= d
         })
@@ -246,19 +263,30 @@ async fn process_r2_crossword_request_internal(
 
     let tokens: Vec<Token> = filtered_tokens_with_text
         .iter()
-        .map(|(token, _)| token.clone())
+        .map(|token| token.clone())
         .collect();
+
+    /* 周辺文章位置ズレデバッグ用 */
+    // for token in &tokens {
+    //     let context = (token.positions[0].text_index, token.positions[0].char_range.clone());
+    //     let c: Vec<char> = texts[context.0].chars().collect();
+    //     let cc = &c[context.1];
+    //     println!{"{}({}): {:?}", token.word, token.katakana, cc};
+    // }
+
+    // let mut dtoken = tokens.clone();
+    // dtoken.sort_by(|x, y| y.importance.total_cmp(&x.importance));
+    // for token in dtoken {
+    //     println!{"{}({}): {}", token.word, token.katakana, token.importance};
+    // }
 
     // Step 6: Extract context for each token
     progress.update("word_analysis_context", "Extracting context...");
-    println!("Extracting context for tokens...");
-    let contexts = tokens.iter().map(|_| 0usize).collect();// extract_contexts_for_tokens(&filtered_tokens_with_text);
 
     // Step 7: Generate crossword puzzle
     println!("Generating crossword puzzle...");
     let crossword_result = generate_crossword(
         tokens,
-        contexts,
         texts,
         progress
     ).await?;

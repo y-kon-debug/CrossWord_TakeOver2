@@ -14,12 +14,13 @@ pub(crate) struct Token {
     pub word: String,
     pub katakana: String,
     pub importance: f64,
-    pub positions: Vec<Position>,
+    pub positions: Vec<ContextPosition>,
 }
 
 #[allow(dead_code)]
 #[derive(Debug, Clone)]
-pub(crate) struct Position {
+pub(crate) struct ContextPosition {
+    pub text_index: usize,
     pub char_range: Range<usize>,
     pub byte_range: Range<usize>,
 }
