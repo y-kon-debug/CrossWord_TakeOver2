@@ -81,16 +81,24 @@ MeCab用の辞書はUniDicの他にもMeCabの標準辞書であるmecab-ipadic�
 そこで、本システムでは抽出した単語それぞれに対し、tf-idf値とその偏差値を計算している。
 
 tf-idfはTerm Frequency-Inverse Document Frequencyの略で、情報検索の分野において単語の重み付けによく利用される統計量である。
+なお、tf-idfはtfとidfの積で表される値であるが、tfとidfの計算方法には様々な定義がある。本研究で採用するtfとidfはそのうちもっともメジャーと思われるものである。
 文書集合$D$、文書$d$、単語$w$があるとき$w$のtf-idf値は以下の式\ref{eq:tf-idf}によって計算される。ただし、$w \in d \in D$とする。
 
 \begin{gather}
   \text{tf-idf}(w)=\text{tf}(w,d) \times \text{idf}(w,D) \label{eq:tf-idf} \\[+4pt]
   \text{tf}(w,d)=\dfrac{d\text{における}w\text{の登場回数}}{|d|} \\[+4pt]
-  \text{idf}(w,D)=\dfrac{|D|}{\left\lvert \lbrace x \in D \vert w \in x \rbrace \right\rvert} \label{eq:idf}
+  \text{idf}(w,D)=\text{log}_2\left(\dfrac{|D|}{\left\lvert \lbrace x \in D \vert w \in x \rbrace \right\rvert}\right) \label{eq:idf}
 \end{gather}
 
-これらの式で得られたtf-idfの値は文書集合$D$における$w$の情報量のような値であると言える。
-しかし、情報量の値はその単体の値だけではどの程度価値ある情報であるかの判断がつきづらい。
+tf-idfの値について少し考察を行う。tf (Term Frequency) はその名前通り$w$が登場した文章$d$の中で$w$の登場頻度、
+つまり、どれほど文章の中で単語$w$について繰り返し主張されていたかを表す値であると言える。
+一方でidf (Inverse Document Frequency) はそのとき対象にしている文書集合全体で見たときに$w$はどれほど珍しい単語なのかを表す値である。
+
+以上をまとめると、tf-idfの値が大きくなる単語は、文書集合$D$の中で$w$に言及する文章$d$は少ないが、$d$の中では繰り返し主張されている単語ということになる。
+ところで、$P(w, D) = \text{単語}w\text{を含む文書}d\text{を}D\text{の中から選び当てる確率}$とすると、$\text{idf}(w, D) = - \text{log}_2\left(P(w, D)\right)$と書ける。
+これはシャノンの情報量の定義そのものである。
+したがって、式\ref{eq:tf-idf}から式\ref{eq:idf}で得られるtf-idfの値は文書集合$D$内での$w$の情報量を注目する文書によって動的にスケールした値であると言える。
+しかし、情報量の値はその単体の値だけでは、その情報にどの程度価値があるのかという判断がつきづらい。
 そこで、本システムでは更にtf-idf値の偏差値を計算している。
 
 本システムではこのtf-idf値の偏差値が上位60\%以上にあたる単語をクロスワードパズルの生成に利用することとしている。
