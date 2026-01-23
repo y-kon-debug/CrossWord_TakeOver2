@@ -1,11 +1,8 @@
 use anyhow::Result;
-use futures::future::join_all;
 use rand::Rng;
 use std::cmp::{max, min};
 use std::collections::BinaryHeap;
-use std::fs::File;
-use std::io::{BufRead, BufReader};
-use std::ops::{Range, RangeBounds};
+use std::ops::Range;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -47,7 +44,6 @@ fn is_range_2d<T: PartialOrd>(x: T, y: T, xl: T, yl: T, xr: T, yr: T) -> bool {
 pub struct SharedWordData {
     pub words: Vec<Vec<u8>>,
     pub word_surfaces: Vec<String>,
-    // pub contexts: Vec<String>,
     pub contexts: Vec<(usize, Range<usize>)>,
     pub importances: Vec<f64>,
 }
@@ -56,7 +52,6 @@ impl SharedWordData {
     pub fn new(
         words: Vec<Vec<u8>>,
         word_surfaces: Vec<String>,
-        // contexts: Vec<String>,
         contexts: Vec<(usize, Range<usize>)>,
         importances: Vec<f64>,
     ) -> Self {
@@ -77,9 +72,9 @@ struct Action {
 
 impl Action {
     const OVERLAP_WEIGHT: ScoreT = 1000;
-    const EXPAND_STATE_WEIGHT: ScoreT = -50;  // 緩和: -50 → -20 (60%削減)
+    const EXPAND_STATE_WEIGHT: ScoreT = -50;
     const IMPORTANCE_WEIGHT: ScoreT = 250;
-    const SIZE_BONUS_WEIGHT: ScoreT = 100;     // 新規: 盤面サイズボーナス重み
+    // const SIZE_BONUS_WEIGHT: ScoreT = 100;     // 新規: 盤面サイズボーナス重み
     const OVER_SIZE_WEIGHT: ScoreT = -2500;
     // const DENSITY_BONUS_WEIGHT: ScoreT = 50;  // 新規: 密度ボーナス重み
     const WORD_LENGTH_WEIGHT: ScoreT = 100; // 1文字につき100点
@@ -106,7 +101,6 @@ impl Ord for Action {
     }
 }
 
-// Stateクラス
 #[derive(Debug)]
 pub struct State {
     // Mutable fields (clone per state)
@@ -139,7 +133,6 @@ impl Clone for State {
     }
 }
 
-#[allow(dead_code)]
 impl State {
     // コンストラクタ
     fn new(shared_data: Arc<SharedWordData>, init_word_index: Option<usize>) -> Self {
@@ -395,32 +388,13 @@ impl State {
         ret
     }
 
-    #[allow(dead_code)]
-    fn greedy_action(&mut self) {
-        let actions = self.get_actions();
-        if let Some(best) = actions.iter().max_by_key(|a| a.eval) {
-            if best.overlap_count > 0 {
-                self.put_word_action(best);
-            }
-        }
-    }
-
-    #[allow(dead_code)]
-    fn greedy(&mut self, loop_num: Option<i32>) {
-        let loop_num = loop_num.unwrap_or(self.word_num as i32 - 1);
-
-        for _ in 0..loop_num {
-            self.greedy_action();
-        }
-    }
-
     // 評価
     fn evaluate(&mut self) -> ScoreT {
         let mut eval = 0;
         let overlap_weight = 1000;
         let importance_weight = 100;
         let mut cnt2 = 0;
-        let mut white = 0;
+        // let mut white = 0;
 
         for i in 0..self.h {
             for j in 0..self.w {
@@ -428,9 +402,9 @@ impl State {
                 if tmp == 2 {
                     cnt2 += 1;
                 }
-                if tmp > 0 {
-                    white += 1;
-                }
+                // if tmp > 0 {
+                //     white += 1;
+                // }
             }
         }
 
@@ -486,6 +460,7 @@ impl State {
     }
 
     // カタカナ出力
+    #[allow(dead_code)] //デバッグ用に常にallowしておく
     fn print_katakana(&self) {
         println!("H: {}", self.h);
         println!("W: {}", self.w);
@@ -731,73 +706,3 @@ pub fn beamsearch(
     }
     ret
 }
-
-// ファイルから単語を読み込む
-#[allow(dead_code)]
-fn load_words_from_file(filename: &str) -> Result<(Vec<Vec<u8>>, Vec<String>), Box<dyn std::error::Error>> {
-    let file = File::open(filename)?;
-    let reader = BufReader::new(file);
-
-    let mut words = Vec::new();
-    let mut word_surfaces: Vec<String> = Vec::new();
-
-    for line in reader.lines() {
-        let line = line?;
-        let parts: Vec<&str> = line.split_whitespace().collect();
-
-        match parts.get(1) {
-            Some(reading) => {
-                let word_as_ints = katakana_to_int(reading);
-
-                println!{"{}, {:?}", reading, word_as_ints};
-
-                // 空でない場合のみ追加
-                if !word_as_ints.is_empty() {
-                    words.push(word_as_ints);
-                    word_surfaces.push(parts[0].to_string());
-                }
-            },
-            None => {}
-        }
-    }
-
-    Ok((words, word_surfaces))
-}
-
-// #[tokio::main]
-// async fn main() {
-//     let word_pair = match load_words_from_file("./sample1_unidic3-1-1.txt") {
-//         Ok(word_pair) if !word_pair.0.is_empty() => {
-//             word_pair
-//         },
-//         Ok(_) => {
-//             return;
-//         },
-//         Err(_) => {
-//             return;
-//         }
-//     };
-
-//     // ビームサーチの場合
-//     let width = 10;
-//     let depth = 15;
-//     let beam_result = beamsearch(word_pair.0, word_pair.1, width, depth);
-
-//     println!("{}", "=".repeat(50));
-//     beam_result.print_katakana();
-
-//     println!("\n最終評価値: {}", beam_result.get_evaluated_score());
-
-//     // JSON形式でファイルに出力
-//     println!("\n{}", "=".repeat(50));
-//     match beam_result.to_json().await {
-//         Ok(json) => {
-//             if let Err(e) = std::fs::write("output.json", &json) {
-//                 eprintln!("ファイル書き込みエラー: {}", e);
-//             } else {
-//                 println!("JSONファイル出力: output.json");
-//             }
-//         }
-//         Err(e) => eprintln!("JSON出力エラー: {}", e),
-//     }
-// }

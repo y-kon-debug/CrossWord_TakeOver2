@@ -2,6 +2,7 @@ use futures::future::join_all;
 use std::ops::Range;
 
 use anyhow::{anyhow, Result};
+#[allow(unused_imports)] //int_to_katakanaだけデバッグ用に入れておくためにallow。
 use crossword_generator::{beamsearch, generate_clue, katakana_to_int, int_to_katakana};
 use crossword_generator::{AdditionalHint, Clue, Clues, CrosswordPuzzle};
 

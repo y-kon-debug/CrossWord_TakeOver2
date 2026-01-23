@@ -12,7 +12,6 @@ mod model;
 mod models;
 mod handlers;
 mod services;
-mod utils;
 mod error;
 
 #[tokio::main]
