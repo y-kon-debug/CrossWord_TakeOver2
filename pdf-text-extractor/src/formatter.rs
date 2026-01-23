@@ -18,7 +18,13 @@ pub fn format_text(text: &str) -> String {
     // Ensure UTF-8 encoding and remove invalid characters
     formatted = ensure_utf8(&formatted);
 
+    formatted = remove_linebreaks(&formatted);
+
     formatted
+}
+
+fn remove_linebreaks(text: &str) -> String {
+    text.replace("\n", "")
 }
 
 fn remove_excessive_whitespace(text: &str) -> String {

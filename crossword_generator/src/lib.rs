@@ -742,8 +742,8 @@ pub fn beamsearch(words: Vec<Vec<u8>>, word_surfaces: Vec<String>, contexts: Vec
         let mut npq = BinaryHeap::new();
         for _j in 0..beam_width {
             if let Some(current) = pq.pop() {
-                println!{"Search from..."};
-                current.print_katakana();
+                // println!{"Search from..."};
+                // current.print_katakana();
                 let next_states = current.best_x_state(8); // 5→8に拡張（60%増加）
                 for s in next_states {
                     if s.get_evaluated_score() > ret.get_evaluated_score() {
