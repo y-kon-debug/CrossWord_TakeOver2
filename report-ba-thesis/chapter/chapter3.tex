@@ -144,8 +144,11 @@ tf-idfの値について少し考察を行う。tf (Term Frequency) はその名
 
 \noindent\makebox[\linewidth]{\rule{\textwidth}{0.4pt}}
 
+表 hoge に、このプロンプトを利用して生成を行ったヒント文の例を示す。
+
 \section{クロスワードパズルのプレイ環境}
 
 最後に、ユーザーが実際にクロスワードをプレイするために用いるシステムについて述べる。
 
-// TODO: 書く
+本システムはReact\footnote{https://ja.react.dev}とVite\footnote{https://ja.vite.dev}を利用した、Webブラウザ上で動作するWebアプリケーションである。
+これまでに説明したクロスワード生成機とはWebAPIを介することで入力や生成されたクロスワードパズルのやり取りを行う。
