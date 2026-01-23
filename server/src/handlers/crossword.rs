@@ -468,8 +468,18 @@ async fn process_r2_crossword_request_internal(
     let mut unfiltered_tokens_with_text: Vec<(Token, String)> = Vec::new();
     for (text, remote_tokens) in texts.iter().zip(analyzed_texts.iter()) {
         for remote_token in &remote_tokens.tokens {
-            let tf = remote_token.count as f64 / remote_tokens.tokens.len() as f64;
+            let dn: f64 = remote_tokens.tokens
+                .iter()
+                .map(|x| x.count as f64)
+                .sum();
+            // 文書集合の大きさが1のときはtf、2以上のときはtf-idfを重要度とする
+            let importance = if texts.len() == 1 {
+                remote_token.count as f64 / dn
+            } else {
+                let tf = remote_token.count as f64 / dn;
             let idf = (text_counts / *document_frequency.get(&remote_token.word).unwrap_or(&1u32) as f64).log2();
+                tf * idf
+            };
 
             let positions = remote_token.positions
                 .iter()
@@ -481,7 +491,7 @@ async fn process_r2_crossword_request_internal(
             let token = Token {
                 word: remote_token.word.clone(),
                 katakana: remote_token.katakana.clone(),
-                importance: tf * idf,
+                importance: importance,
                 positions: positions,
             };
             unfiltered_tokens_with_text.push((token, text.clone()));
