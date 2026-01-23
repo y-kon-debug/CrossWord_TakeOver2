@@ -518,6 +518,7 @@ async fn process_r2_crossword_request_internal(
     let filtered_tokens_with_text: Vec<(Token, String)> = unfiltered_tokens_with_text
         .into_iter()
         .filter(|(x, _)| x.katakana.chars().count() >= 2)
+        .filter(|(x, _)| x.word.chars().count() > 1)
         .filter(|(x, _)| {
             if analyzed_texts.len() == 1_usize {
                 true
