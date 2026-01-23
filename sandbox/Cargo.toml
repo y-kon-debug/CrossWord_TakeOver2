@@ -5,4 +5,5 @@ edition = "2024"
 
 [dependencies]
 crossword_generator = { path = "../crossword_generator" }
+pdf-text-extractor = { path = "../pdf-text-extractor" }
 tokio = { version = "1", features = ["full"] }
