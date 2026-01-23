@@ -621,14 +621,21 @@ impl State {
                     let clue_text: String = match word_index {
                         Some(index) => {
                             match generate_clue(&word, &self.shared_data.word_surfaces[index], &self.shared_data.contexts[index]).await {
-                                Ok(t) => t,
+                                Ok(t) => {
+                                    if t.is_empty() {
+                                        "ヒント文の生成に失敗しました: ヒント文が空文字列でした".to_string()
+                                    }
+                                    else {
+                                        t
+                                    }
+                                },
                                 Err(e) => {
                                     eprintln!{"{}", e};
-                                    String::new()
+                                    format!{"ヒント文の生成に失敗しました: {}", e}
                                 }
                             }
                         }
-                        None => String::new()
+                        None => "ヒント文の生成に失敗しました: readingが一致するtokenを発見できませんでした".to_string()
                     };
 
                     let additional_hint = match word_index {
