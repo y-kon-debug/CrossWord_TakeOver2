@@ -30,56 +30,6 @@ pub struct AppState {
     pub progress_sessions: ProgressSessions,
 }
 
-/// Extract surrounding context for each token from the original text
-/// Returns a vector of context strings with the same length as tokens
-fn extract_contexts_for_tokens(
-    tokens_with_text: &[(Token, String)],
-) -> Vec<String> {
-    const CONTEXT_RADIUS: usize = 75; // Characters before and after the word
-
-    tokens_with_text
-        .iter()
-        .map(|(token, text)| {
-            // Use the first position if multiple positions exist
-            if let Some(position) = token.positions.first() {
-                let char_start = position.char_range.start;
-                let char_end = position.char_range.end;
-
-                // Get characters before and after the target word
-                let chars: Vec<char> = text.chars().collect();
-                let text_len = chars.len();
-
-                // Calculate context boundaries
-                let context_start = char_start.saturating_sub(CONTEXT_RADIUS);
-                let context_end = std::cmp::min(char_end + CONTEXT_RADIUS, text_len);
-
-                // Extract context
-                if context_start < text_len && context_end <= text_len && context_start < context_end {
-                    let context_chars = &chars[context_start..context_end];
-                    let context = context_chars.iter().collect::<String>();
-
-                    // Clean up the context (remove extra whitespace)
-                    context.split_whitespace()
-                        .collect::<Vec<&str>>()
-                        .join(" ")
-                        .trim()
-                        .to_string()
-                } else {
-                    // Fallback: use word itself if context extraction fails
-                    token.word.clone()
-                }
-            } else {
-                // Fallback: use word itself if no positions available
-                token.word.clone()
-            }
-        })
-        .collect()
-}
-
-// ================================
-// R2-based Crossword Generation
-// ================================
-
 #[axum::debug_handler]
 /// R2-based endpoint handler for crossword generation
 /// Accepts JSON with URLs and R2 file references
