@@ -277,27 +277,24 @@ async fn process_r2_crossword_request_internal(
     // トークンフィルタリング開始
     progress.update("word_analysis_filtering", "Filtering tokens...");
 
-    // tf-idf値の偏差値を計算する
-    let n = unfiltered_tokens.len() as f64;
-    let mean: f64 = unfiltered_tokens.iter().map(|x| x.importance).sum();
-    let ss = unfiltered_tokens
+    // importance値の偏差値を計算する
+    let token_count = unfiltered_tokens_with_text.len() as f64;
+    let mean: f64 = unfiltered_tokens_with_text.iter().map(|x| x.0.importance).sum::<f64>() / token_count;
+
+    // 標準偏差 s = sqrt{1/n \sum{(x_i - mean)^2}}
+    let s = unfiltered_tokens_with_text
         .iter()
-        .map(|x| (x.importance - mean).powf(2.0) / n)
+        .map(|x| (x.0.importance - mean).powf(2.0) / token_count)
         .sum::<f64>()
         .sqrt();
 
-    let filtered_tokens_with_text: Vec<(Token, String)> = unfiltered_tokens_with_text
+    let filtered_tokens_with_text: Vec<(Token, usize)> = unfiltered_tokens_with_text
         .into_iter()
         .filter(|(x, _)| x.katakana.chars().count() >= 2)
         .filter(|(x, _)| x.word.chars().count() > 1)
         .filter(|(x, _)| {
-            if analyzed_texts.len() == 1_usize {
-                true
-            }
-            else {
-                let d = (x.importance - mean) / ss + 50f64;
-                40f64 <= d
-            }
+            let d = 10f64 * (x.importance - mean) / s + 50f64;
+            50f64 <= d
         })
         .collect();
 
