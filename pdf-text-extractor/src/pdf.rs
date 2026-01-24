@@ -1,6 +1,6 @@
-use anyhow::{Context, Result};
-use pdf_extract::{extract_text, OutputError};
+use anyhow::{anyhow, Result};
 use std::path::Path;
+use std::process::Command;
 
 pub fn extract_pdf_text(pdf_path: &Path) -> Result<String> {
     // Check if file exists
@@ -8,26 +8,7 @@ pub fn extract_pdf_text(pdf_path: &Path) -> Result<String> {
         return Err(anyhow::anyhow!("PDF file does not exist: {}", pdf_path.display()));
     }
 
-    // 一時ファイルに.pdf拡張子がつかないので判定を削除
-    // Check if file has .pdf extension
-    // if pdf_path.extension().and_then(|s| s.to_str()) != Some("pdf") {
-    //     return Err(anyhow::anyhow!("File is not a PDF: {}", pdf_path.display()));
-    // }
-
-    // Extract text from PDF
-    let text = extract_text(pdf_path)
-        .map_err(|e| match e {
-            OutputError::PdfError(pdf_err) => {
-                anyhow::anyhow!("PDF parsing error: {}", pdf_err)
-            }
-            OutputError::IoError(io_err) => {
-                anyhow::anyhow!("IO error while reading PDF: {}", io_err)
-            }
-            OutputError::FormatError(fmt_err) => {
-                anyhow::anyhow!("Format error while extracting text: {}", fmt_err)
-            }
-        })
-        .with_context(|| format!("Failed to extract text from PDF: {}", pdf_path.display()))?;
+    let text = pdf_to_text(pdf_path)?;
 
     // Ensure the text is valid UTF-8 (should be handled by pdf-extract, but double-check)
     if text.is_empty() {
@@ -35,6 +16,17 @@ pub fn extract_pdf_text(pdf_path: &Path) -> Result<String> {
     }
 
     Ok(text)
+}
+
+fn pdf_to_text(path: &Path) -> Result<String> {
+    return match Command::new("pdftotext").arg(path).arg("-").output() {
+        Ok(stdoutput) => {
+            Ok(String::from_utf8_lossy(&stdoutput.stdout).to_string())
+        },
+        Err(e) => {
+            Err(anyhow!{"Failed to extract text from pdf: {}", e})
+        }
+    }
 }
 
 #[cfg(test)]
