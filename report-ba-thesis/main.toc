@@ -30,5 +30,6 @@
 \contentsline {section}{\numberline {4.3}結果の考察}{22}{}%
 \contentsline {subsection}{\numberline {4.3.1}クロスワード/ヒント文の難易度について}{22}{}%
 \contentsline {subsection}{\numberline {4.3.2}情報資源の活用について}{22}{}%
-\contentsline {chapter}{\numberline {第5章}結論}{23}{}%
-\contentsline {chapter}{参考文献}{25}{}%
+\contentsline {subsection}{\numberline {4.3.3}本システムの学習/振り返りへの適用について}{23}{}%
+\contentsline {chapter}{\numberline {第5章}結論}{24}{}%
+\contentsline {chapter}{参考文献}{26}{}%
