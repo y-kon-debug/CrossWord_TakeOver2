@@ -21,5 +21,9 @@
 \contentsline {subsection}{\numberline {3.3.2}ヒント文の自動生成について}{11}{}%
 \contentsline {section}{\numberline {3.4}クロスワードパズルのプレイ環境}{12}{}%
 \contentsline {chapter}{\numberline {第4章}実験と評価および考察}{15}{}%
-\contentsline {chapter}{\numberline {第5章}結論}{16}{}%
-\contentsline {chapter}{参考文献}{18}{}%
+\contentsline {section}{\numberline {4.1}実験の概要}{15}{}%
+\contentsline {subsection}{\numberline {4.1.1}被験者について}{15}{}%
+\contentsline {subsection}{\numberline {4.1.2}実験における指示について}{15}{}%
+\contentsline {section}{\numberline {4.2}実験結果}{17}{}%
+\contentsline {chapter}{\numberline {第5章}結論}{21}{}%
+\contentsline {chapter}{参考文献}{23}{}%

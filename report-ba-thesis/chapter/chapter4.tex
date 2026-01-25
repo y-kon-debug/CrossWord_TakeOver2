@@ -1,3 +1,145 @@
 \chapter{実験と評価および考察}
 
-// TOOD: 章のタイトル含めて何かをそれらしく書く
+本章では本研究で開発したシステムの評価について述べる。
+
+本研究では、システムを実際に被験者に利用してもらうことで、システムの使い勝手、振り返りにおける有効性などについて検証を行った。
+
+\section{実験の概要}
+
+評価実験は2回に分けて行われた。1回目はシステムの使い勝手や安定性についての検証、2回目はシステムを振り返りの活動で利用した際有効性の検証を目的とした。
+
+実験において、2回の実施両方で、被験者は自身が所有する情報端末を用いてシステムを利用した。
+これは、被験者自身が情報端末内に貯蔵する情報資源を活用してもらう目的と、多様な環境での動作を確認する目的の2つの目的がある。
+
+2回の実験両方で、システムの利用終了後にアンケート調査を実施した。アンケートの内容については以下の表\ref{tab:questions}に示す。
+
+\begin{table}[tbhp]
+    \caption{アンケートの質問}
+    \centering
+    \begin{tabularx}{\textwidth}{|X|c|}
+        \hline
+        \multicolumn{1}{|c|}{質問} & 方式 \\ 
+        \hline
+        プレイに利用した環境を教えてください & 複数選択\\
+        \hline
+        利用したブラウザを教えてください & 複数選択\\
+        \hline
+        クロスワードパズルの生成に利用してみた情報資源をすべて選択してください & 複数選択\\
+        \hline
+        差し支えなければシステムに入力した情報資源の内容について教えてください。Webサイトであれば、差し支えなければURLを教えてください。(本情報はシステムの改善目的にのみ利用され、論文への直接の掲載は行いません) & 長文\\
+        \hline
+        作成されたクロスワードは楽しめましたか？ & 6段階評価\\
+        \hline
+        クロスワードの難易度はどうでしたか？ & 6段階評価\\
+        \hline
+        クロスワードの難易度について、差し支えなければそう思った理由を教えてください & 短文\\
+        \hline
+        ヒント文の難易度はどうでしたか？ & 6段階評価\\
+        \hline
+        ヒント文の難易度について、差し支えなければそう思った理由を教えてください & 短文\\
+        \hline
+        追加ヒント (抽出元テキスト) を見ましたか？ & 4段階評価\\
+        \hline
+        追加ヒントは回答の役に立ちましたか？ & 4段階評価\\
+        \hline
+        追加ヒントが役立ったかについて、差し支えなければそう思った理由を教えてください & 短文\\
+        \hline
+        あなたが入力した情報資源はクロスワードの作成に有効に利用されていたと思いますか？ & 4段階評価\\
+        \hline
+        情報資源の利用について、差し支えなければそう思った理由について教えてください & 短文\\
+        \hline
+        クロスワードパズルのプレイ中に元の文章を思い出すようなことがありましたか？ & 4段階評価\\
+        \hline
+        差し支えなければそう思った理由を教えてください & 短文\\
+        \hline
+        機会があればまたこのシステムを利用したいと思いますか？ & 6段階評価\\
+        \hline
+        差し支えなければそう思った理由を教えてください & 短文\\
+        \hline
+        システムの利用中に感じた、良かった点があれば教えてください & 長文\\
+        \hline
+        システムの利用中に感じた、悪かった点があれば教えてください & 長文\\
+        \hline
+        その他、感想があれば教えてください & 長文\\
+        \hline
+    \end{tabularx}
+    \label{tab:questions}
+\end{table}
+
+\subsection{被験者について}
+
+公立はこだて未来大学に所属する学生7人についてアンケート調査を行った。
+なお、1回目の実験参加者は5人、2回目の実験参加者は4人で、1回目と2回目の両方の実験に参加している被験者が存在する。
+
+\subsection{実験における指示について}
+
+1回目の実験においては、システムの説明以外に具体的な指示は与えず、被験者の思うままにシステムを操作してもらった。
+システムに入力する情報資源にも制限は設けず、Webページを筆頭に、個人の情報端末の中にあったPDFファイルなど、多様な情報資源が入力された。
+
+2回目の実験においては、1回目の実験と異なり、入力する情報資源に制約を加えた。
+システムの説明をしたのちに、まずは1回目同様、
+自由な情報資源を入力として与えてクロスワードをプレイしてもらい、
+その後、被験者のブラウザの閲覧履歴にあるサイトを情報資源として入力してもらうという制限を行った。
+
+\section{実験結果}
+
+図\ref{fig:survey_01_funny}から図\ref{fig:survey_08_reusable}に選択式の質問に対する回答を示す。
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.75\textwidth]{./assets/04_02_01_funny.png}
+    \caption{質問: 作成されたクロスワードパズルは楽しめましたか?}
+    \label{fig:survey_01_funny}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.75\textwidth]{./assets/04_02_02_diff_crossword.png}
+    \caption{質問: クロスワードの難易度はどうでしたか?}
+    \label{fig:survey_02_diff_crossword}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.75\textwidth]{./assets/04_02_03_diff_hint.png}
+    \caption{質問: ヒント文の難易度はどうでしたか?}
+    \label{fig:survey_03_diff_hint}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.75\textwidth]{./assets/04_02_04_adhint_freq.png}
+    \caption{質問: 追加ヒント(抽出元テキスト)を見ましたか?}
+    \label{fig:survey_04_adhint_freq}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.75\textwidth]{./assets/04_02_05_adhint_helpness.png}
+    \caption{質問: 追加ヒントは回答の役に立ちましたか?}
+    \label{fig:survey_05_adhint_helpness}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.75\textwidth]{./assets/04_02_06_data_source.png}
+    \caption{質問: あなたが入力した情報資源はクロスワードの作成に有効利用されていたと思いますか?}
+    \label{fig:survey_06_data_source}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.75\textwidth]{./assets/04_02_07_source_remember.png}
+    \caption{質問: クロスワードのプレイ中に元の文章を思い出すようなことがありましたか?}
+    \label{fig:survey_07_source_remember}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.75\textwidth]{./assets/04_02_08_reusable.png}
+    \caption{質問: 機会があればこのシステムをまた利用したいと思いますか?}
+    \label{fig:survey_08_reusable}
+\end{figure}
+
+\section{結果の評価}
+
