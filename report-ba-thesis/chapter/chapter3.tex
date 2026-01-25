@@ -111,9 +111,12 @@ tf-idfの値について少し考察を行う。tf (Term Frequency) はその名
 
 本研究では日置ら \cite{hioki_2025} のビームサーチを用いたヒューリティクス的な盤面生成手法を用いて盤面の生成を行っている。
 
-\subsection{単語配置時の評価と盤面の評価}
-
-// TODO: 書く
+本システムでクロスワードパズルの生成に利用する単語群は、入力の大きさにもよるが、平均して100語から200単語以上の単語量を持つ。
+一方で、写真から単語の抽出を行った場合は、単語量がテキストベースの情報資源から単語を抽出したときと比べて有意に少なくなる。
+このように、単語群の大きさが大きく変動する可能性がある状態で、
+ある程度生成を素早く完了することができ、
+盤面の多様性を担保するという条件を満たす生成手法として、
+本研究では日置らの提案したビームサーチによるヒューリティクスな生成手法を採用することとした。
 
 \subsection{ヒント文の自動生成について}
 
@@ -144,8 +147,6 @@ tf-idfの値について少し考察を行う。tf (Term Frequency) はその名
 
 \noindent\makebox[\linewidth]{\rule{\textwidth}{0.4pt}}
 
-表 hoge に、このプロンプトを利用して生成を行ったヒント文の例を示す。
-
 \section{クロスワードパズルのプレイ環境}
 
 最後に、ユーザーが実際にクロスワードをプレイするために用いるシステムについて述べる。
@@ -173,7 +174,7 @@ Webブラウザ上で動作するWebアプリケーションである。
 
 \begin{figure}[h]
     \centering
-    \includegraphics[width=0.8\textwidth]{./assets/03_04_02.png}
+    \includegraphics[width=0.75\textwidth]{./assets/03_04_02.png}
     \caption{クロスワードのプレイ画面}
     \label{fig:frontend_play}
 \end{figure}
@@ -203,7 +204,7 @@ Webブラウザ上で動作するWebアプリケーションである。
 
 \begin{figure}[h]
     \centering
-    \includegraphics[width=0.8\textwidth]{./assets/03_04_03.png}
+    \includegraphics[width=0.75\textwidth]{./assets/03_04_03.png}
     \caption{単語抽出元の文章を参照する機能}
     \label{fig:frontend_additional_hint}
 \end{figure}
