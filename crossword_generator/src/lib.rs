@@ -73,10 +73,10 @@ struct Action {
 impl Action {
     const OVERLAP_WEIGHT: ScoreT = 1000;
     const EXPAND_STATE_WEIGHT: ScoreT = -50;
-    const IMPORTANCE_WEIGHT: ScoreT = 250;
+    const IMPORTANCE_WEIGHT: ScoreT = 1;
     // const SIZE_BONUS_WEIGHT: ScoreT = 100;     // 新規: 盤面サイズボーナス重み
     const OVER_SIZE_WEIGHT: ScoreT = -2500;
-    // const DENSITY_BONUS_WEIGHT: ScoreT = 50;  // 新規: 密度ボーナス重み
+    const DENSITY_BONUS_WEIGHT: ScoreT = 50;  // 新規: 密度ボーナス重み
     const WORD_LENGTH_WEIGHT: ScoreT = 100; // 1文字につき100点
     // const CHAR_WEIGHT: ScoreT = 3;
 }
@@ -392,9 +392,9 @@ impl State {
     fn evaluate(&mut self) -> ScoreT {
         let mut eval = 0;
         let overlap_weight = 1000;
-        let importance_weight = 100;
+        let importance_weight = 1;
         let mut cnt2 = 0;
-        // let mut white = 0;
+        let mut white = 0;
 
         for i in 0..self.h {
             for j in 0..self.w {
@@ -402,9 +402,9 @@ impl State {
                 if tmp == 2 {
                     cnt2 += 1;
                 }
-                // if tmp > 0 {
-                //     white += 1;
-                // }
+                if tmp > 0 {
+                    white += 1;
+                }
             }
         }
 
@@ -418,8 +418,8 @@ impl State {
         eval += cnt2 * overlap_weight;
 
         // 白セル率ボーナス → 白セル密度ボーナス
-        // let density_bonus = (white as f64 * Action::DENSITY_BONUS_WEIGHT as f64) as ScoreT;
-        // eval += density_bonus;
+        let density_bonus = (white as f64 * Action::DENSITY_BONUS_WEIGHT as f64) as ScoreT;
+        eval += density_bonus;
 
         // 使用単語数ボーナス
         let used_word_count = self.is_used_words.iter().filter(|&&used| used).count();
@@ -652,7 +652,7 @@ impl PartialOrd for State {
 
 impl Ord for State {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        other.evaluated_score.cmp(&self.evaluated_score) // 逆順（最大ヒープ用）
+        self.evaluated_score.cmp(&other.evaluated_score)
     }
 }
 

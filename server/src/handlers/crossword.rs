@@ -259,6 +259,13 @@ async fn process_r2_crossword_request_internal(
             let d = 10f64 * (x.importance - mean) / s + 50f64;
             50f64 <= d
         })
+        .map(|token| {
+            let d = 10f64 * (token.importance - mean) / s + 50f64;
+            Token {
+                importance: d,
+                ..token
+            }
+        })
         .collect();
 
     let tokens: Vec<Token> = filtered_tokens_with_text
