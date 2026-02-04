@@ -9,16 +9,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 mod kana;
 mod types;
 mod clue;
+mod action;
 
 pub use kana::{katakana_to_int, int_to_katakana};
 pub use types::{Cell, DraftClue, Clue, DraftCrosswordPuzzle, CrosswordPuzzle, Position, Size, DraftClues, Clues, AdditionalHint};
 pub use clue::generate_clue;
+use action::Action;
+use types::Dir;
 
 pub use crate::types::Word;
-
-// 型定義
-type ScoreT = i64;
-pub type Dir = bool;
 
 // 定数
 const CHAR_BEGIN: u8 = 1; // ア == CHAR_BEGIN == 1
@@ -59,48 +58,6 @@ impl SharedWordData {
     }
 }
 
-// アクション構造体
-#[derive(Debug, Clone)]
-struct Action {
-    eval: ScoreT,
-    x: i32,
-    y: i32,
-    dir: Dir,
-    word_index: usize,
-    overlap_count: u8,
-}
-
-impl Action {
-    const OVERLAP_WEIGHT: ScoreT = 1000;
-    const EXPAND_STATE_WEIGHT: ScoreT = -50;
-    const IMPORTANCE_WEIGHT: ScoreT = 1;
-    // const SIZE_BONUS_WEIGHT: ScoreT = 100;     // 新規: 盤面サイズボーナス重み
-    const OVER_SIZE_WEIGHT: ScoreT = -2500;
-    const DENSITY_BONUS_WEIGHT: ScoreT = 50;  // 新規: 密度ボーナス重み
-    const WORD_LENGTH_WEIGHT: ScoreT = 100; // 1文字につき100点
-    // const CHAR_WEIGHT: ScoreT = 3;
-}
-
-impl PartialEq for Action {
-    fn eq(&self, other: &Self) -> bool {
-        self.eval == other.eval
-    }
-}
-
-impl Eq for Action {}
-
-impl PartialOrd for Action {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl Ord for Action {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.eval.cmp(&other.eval)
-    }
-}
-
 #[derive(Debug)]
 pub struct State {
     // Mutable fields (clone per state)
@@ -111,7 +68,7 @@ pub struct State {
     down: Vec<Vec<bool>>,
     word_num: usize,
     is_used_words: Vec<bool>,
-    evaluated_score: ScoreT,
+    evaluated_score: i64,
 
     // Immutable shared data
     shared_data: Arc<SharedWordData>,
@@ -330,19 +287,19 @@ impl State {
     }
 
     // アクション評価
-    fn evaluate_action(&self, a: &Action) -> ScoreT {
+    fn evaluate_action(&self, a: &Action) -> i64 {
         let mut ret = 0;
-        let oc = a.overlap_count as ScoreT;
+        let oc = a.overlap_count as i64;
         let oc2 = oc * oc;
         ret += Action::OVERLAP_WEIGHT * oc2;
-        ret += Action::EXPAND_STATE_WEIGHT * self.count_expand_tile(a) as ScoreT;
+        ret += Action::EXPAND_STATE_WEIGHT * self.count_expand_tile(a) as i64;
         // 重要度を評価に組み込む
-        let importance = self.shared_data.importances[a.word_index] as ScoreT;
+        let importance = self.shared_data.importances[a.word_index] as i64;
         ret += Action::IMPORTANCE_WEIGHT * importance;
 
         let word_len = self.shared_data.words[a.word_index].len();
         if word_len >= 2 {
-            ret += std::cmp::min(word_len * word_len, 25) as ScoreT * Action::WORD_LENGTH_WEIGHT;
+            ret += std::cmp::min(word_len * word_len, 25) as i64 * Action::WORD_LENGTH_WEIGHT;
         }
 
         ret
@@ -389,7 +346,7 @@ impl State {
     }
 
     // 評価
-    fn evaluate(&mut self) -> ScoreT {
+    fn evaluate(&mut self) -> i64 {
         let mut eval = 0;
         let overlap_weight = 1000;
         let importance_weight = 1;
@@ -418,12 +375,12 @@ impl State {
         eval += cnt2 * overlap_weight;
 
         // 白セル率ボーナス → 白セル密度ボーナス
-        let density_bonus = (white as f64 * Action::DENSITY_BONUS_WEIGHT as f64) as ScoreT;
+        let density_bonus = (white as f64 * Action::DENSITY_BONUS_WEIGHT as f64) as i64;
         eval += density_bonus;
 
         // 使用単語数ボーナス
         let used_word_count = self.is_used_words.iter().filter(|&&used| used).count();
-        let word_count_bonus = (used_word_count as f64 * 200.0) as ScoreT; // 単語1個につき200点
+        let word_count_bonus = (used_word_count as f64 * 200.0) as i64; // 単語1個につき200点
         eval += word_count_bonus;
 
         // // 盤面サイズボーナス
@@ -431,14 +388,14 @@ impl State {
         // eval += size_bonus;
 
         if self.h > 10 {
-            eval += (self.h - 10usize) as ScoreT * Action::OVER_SIZE_WEIGHT;
+            eval += (self.h - 10usize) as i64 * Action::OVER_SIZE_WEIGHT;
         }
 
         if self.w > 10 {
-            eval += (self.w - 10usize) as ScoreT * Action::OVER_SIZE_WEIGHT;
+            eval += (self.w - 10usize) as i64 * Action::OVER_SIZE_WEIGHT;
         }
 
-        eval += (importance_weight as f64 * used_importance_sum) as ScoreT;
+        eval += (importance_weight as f64 * used_importance_sum) as i64;
 
         self.evaluated_score = eval;
         eval
@@ -480,7 +437,7 @@ impl State {
         }
     }
 
-    fn get_evaluated_score(&self) -> ScoreT {
+    fn get_evaluated_score(&self) -> i64 {
         self.evaluated_score
     }
 

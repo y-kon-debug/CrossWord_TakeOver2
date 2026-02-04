@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
 
-use crate::Dir;
+pub type Dir = bool;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Cell {
