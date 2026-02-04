@@ -87,6 +87,9 @@ impl Clone for State {
 }
 
 impl State {
+    const DENSITY_BONUS_WEIGHT: i64 = 50;
+    const OVER_SIZE_WEIGHT: i64 = -5000;
+
     // コンストラクタ
     fn new(shared_data: Arc<SharedWordData>, init_word_index: Option<usize>) -> Self {
         let word_num = shared_data.words.len();
@@ -232,9 +235,9 @@ impl State {
     }
 
     // 重複数を取得
-    fn get_overlap_count(&self, word: &[u8], x: i32, y: i32, dir: &Direction) -> u8 {
+    fn get_overlap_count(&self, word: &[u8], x: i32, y: i32, dir: &Direction) -> i32 {
         let len = word.len();
-        let mut overlap_count = 0u8;
+        let mut overlap_count = 0;
 
         let (dx, dy) = dir.get_dxdy();
 
@@ -268,51 +271,43 @@ impl State {
     }
 
     // 拡張タイル数をカウント
-    fn count_expand_tile(&self, a: &Action) -> i32 {
-        let word_len = self.shared_data.words[a.word_index].len() as i32;
-        let (_dx, _dy) = a.dir.get_dxdy();
+    // TODO: この関数の中身は精査する必要がある
+    //       directionを使わないでもexpand_tilesって計算できるんだっけ？
+    fn count_expand_tile(&self, x: i32, y: i32, word_index: usize) -> i32 {
+        let word_len = self.shared_data.words[word_index].len() as i32;
+        // let (_dx, _dy) = a.dir.get_dxdy();
 
-        let xi = a.x;
-        let yi = a.y;
-        let xj = xi + word_len + 2;
-        let yj = yi + word_len + 2;
-        let dh = max(0, -xi) + max(0, xj - self.h as i32);
-        let dw = max(0, -yi) + max(0, yj - self.w as i32);
+        let xj = x + word_len + 2;
+        let yj = y + word_len + 2;
+        let dh = max(0, -x) + max(0, xj - self.h as i32);
+        let dw = max(0, -y) + max(0, yj - self.w as i32);
         dh * self.w as i32 + self.h as i32 * dw + dh * dw
     }
 
-    // アクション評価
-    fn evaluate_action(&self, a: &Action) -> i64 {
-        let mut ret = 0;
-        let oc = a.overlap_count as i64;
-        let oc2 = oc * oc;
-        ret += Action::OVERLAP_WEIGHT * oc2;
-        ret += Action::EXPAND_STATE_WEIGHT * self.count_expand_tile(a) as i64;
-        // 重要度を評価に組み込む
-        let importance = self.shared_data.importances[a.word_index] as i64;
-        ret += Action::IMPORTANCE_WEIGHT * importance;
-
-        let word_len = self.shared_data.words[a.word_index].len();
-        if word_len >= 2 {
-            ret += std::cmp::min(word_len * word_len, 25) as i64 * Action::WORD_LENGTH_WEIGHT;
-        }
-
-        ret
-    }
-
     // アクション作成
-    fn make_action(&self, x: i32, y: i32, dir: Direction, word_index: usize) -> Action {
+    fn make_action(&self, x: i32, y: i32, dir: Direction, word_index: usize) -> Option<Action> {
+        let word_length = self.shared_data.words[word_index].len();
+        let word_importance = self.shared_data.importances[word_index];
+        let expand_tiles_count = self.count_expand_tile(x, y, word_index);
         let overlap_count = self.get_overlap_count(&self.shared_data.words[word_index], x, y, &dir);
-        let mut action = Action {
-            eval: 0,
-            x,
-            y,
-            dir,
-            word_index,
-            overlap_count,
-        };
-        action.eval = self.evaluate_action(&action);
-        action
+
+        if overlap_count == 0 {
+            None
+        }
+        else {
+            Some(Action::new(
+                x,
+                y,
+                dir,
+                word_index,
+                Action::eval(
+                    word_length,
+                    word_importance,
+                    expand_tiles_count,
+                    overlap_count
+                ),
+            ))
+        }
     }
 
     // 可能なアクションを取得
@@ -326,12 +321,10 @@ impl State {
 
             for x in (-word_len - 5)..(self.h as i32) {
                 for y in (-word_len - 5)..(self.w as i32) {
-                    let right_action = self.make_action(x, y, Direction::RIGHT, i);
-                    if right_action.overlap_count > 0 {
+                    if let Some(right_action) = self.make_action(x, y, Direction::RIGHT, i) {
                         ret.push(right_action);
                     }
-                    let down_action = self.make_action(x, y, Direction::DOWN, i);
-                    if down_action.overlap_count > 0 {
+                    if let Some(down_action) = self.make_action(x, y, Direction::DOWN, i) {
                         ret.push(down_action);
                     }
                 }
@@ -370,7 +363,7 @@ impl State {
         eval += cnt2 * overlap_weight;
 
         // 白セル率ボーナス → 白セル密度ボーナス
-        let density_bonus = (white as f64 * Action::DENSITY_BONUS_WEIGHT as f64) as i64;
+        let density_bonus = (white as f64 * Self::DENSITY_BONUS_WEIGHT as f64) as i64;
         eval += density_bonus;
 
         // 使用単語数ボーナス
@@ -383,11 +376,11 @@ impl State {
         // eval += size_bonus;
 
         if self.h > 10 {
-            eval += (self.h - 10usize) as i64 * Action::OVER_SIZE_WEIGHT;
+            eval += (self.h - 10usize) as i64 * Self::OVER_SIZE_WEIGHT;
         }
 
         if self.w > 10 {
-            eval += (self.w - 10usize) as i64 * Action::OVER_SIZE_WEIGHT;
+            eval += (self.w - 10usize) as i64 * Self::OVER_SIZE_WEIGHT;
         }
 
         eval += (importance_weight as f64 * used_importance_sum) as i64;
