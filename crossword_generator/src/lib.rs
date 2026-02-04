@@ -64,7 +64,6 @@ pub struct State {
     state: Vec<Vec<u8>>,
     right: Vec<Vec<bool>>,
     down: Vec<Vec<bool>>,
-    word_num: usize,
     is_used_words: Vec<bool>,
     evaluated_score: i64,
 
@@ -80,7 +79,6 @@ impl Clone for State {
             state: self.state.clone(),
             right: self.right.clone(),
             down: self.down.clone(),
-            word_num: self.word_num,
             is_used_words: self.is_used_words.clone(),
             evaluated_score: self.evaluated_score,
             shared_data: Arc::clone(&self.shared_data), // Reference clone only
@@ -98,7 +96,6 @@ impl State {
             state: Vec::new(),
             right: Vec::new(),
             down: Vec::new(),
-            word_num,
             is_used_words: vec![false; word_num],
             evaluated_score: 0,
             shared_data,
@@ -183,7 +180,8 @@ impl State {
 
     // 初期状態設定
     fn init_state(&mut self, init_word_index: Option<usize>) {
-        let idx = init_word_index.unwrap_or_else(|| rand_int(0, self.word_num as i64 - 1) as usize);
+        let n = self.shared_data.words.len() as i64;
+        let idx = init_word_index.unwrap_or_else(|| rand_int(0, n - 1) as usize);
 
         let word_len = self.shared_data.words[idx].len() as i32;
         self.is_used_words[idx] = true;
@@ -320,7 +318,7 @@ impl State {
     // 可能なアクションを取得
     fn get_actions(&self) -> Vec<Action> {
         let mut ret = Vec::new();
-        for i in 0..self.word_num {
+        for i in 0..self.shared_data.words.len() {
             if self.is_used_words[i] {
                 continue;
             }
