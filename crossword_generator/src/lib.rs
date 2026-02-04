@@ -141,7 +141,7 @@ impl State {
     // 単語を配置
     fn put_word(&mut self, word_index: usize, mut x: i32, mut y: i32, dir: &Direction) {
         self.is_used_words[word_index] = true;
-        let word = self.shared_data.words[word_index].clone(); // クローンして借用問題を回避
+        let word = self.shared_data.words[word_index].clone();
         let word_len = word.len() as i32;
 
         // let (dx, dy) = if dir == DOWN { (1, 0) } else { (0, 1) };
@@ -640,10 +640,7 @@ pub fn beamsearch(
         }
         pq = npq;
 
-        // 進行状況を表示
-        if let Some(best_current) = pq.peek() {
-            println!("  現在の最高評価値: {}", best_current.evaluated_score);
-        }
+        println!("  現在の最高評価値: {}", ret.evaluated_score);
     }
     ret
 }
