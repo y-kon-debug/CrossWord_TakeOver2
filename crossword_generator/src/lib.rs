@@ -65,7 +65,7 @@ pub struct State {
     right: Vec<Vec<bool>>,
     down: Vec<Vec<bool>>,
     is_used_words: Vec<bool>,
-    evaluated_score: i64,
+    pub evaluated_score: i64,
 
     // Immutable shared data
     shared_data: Arc<SharedWordData>,
@@ -425,10 +425,6 @@ impl State {
         }
     }
 
-    fn get_evaluated_score(&self) -> i64 {
-        self.evaluated_score
-    }
-
     // 単語の開始位置と方向を検出
     fn find_words(&self) -> Vec<Word> {
         let mut words = Vec::new();
@@ -633,7 +629,7 @@ pub fn beamsearch(
                 // current.print_katakana();
                 let next_states = current.best_x_state(8); // 5→8に拡張（60%増加）
                 for s in next_states {
-                    if s.get_evaluated_score() > ret.get_evaluated_score() {
+                    if s.evaluated_score > ret.evaluated_score {
                         ret = s.clone();
                     }
                     npq.push(s);
@@ -646,7 +642,7 @@ pub fn beamsearch(
 
         // 進行状況を表示
         if let Some(best_current) = pq.peek() {
-            println!("  現在の最高評価値: {}", best_current.get_evaluated_score());
+            println!("  現在の最高評価値: {}", best_current.evaluated_score);
         }
     }
     ret
