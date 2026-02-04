@@ -15,15 +15,13 @@ pub use kana::{katakana_to_int, int_to_katakana};
 pub use types::{Cell, DraftClue, Clue, DraftCrosswordPuzzle, CrosswordPuzzle, Position, Size, DraftClues, Clues, AdditionalHint};
 pub use clue::generate_clue;
 use action::Action;
-use types::Dir;
+use types::Direction;
 
 pub use crate::types::Word;
 
 // 定数
 const CHAR_BEGIN: u8 = 1; // ア == CHAR_BEGIN == 1
 // const CHAR_NUM: u8 = 81; // カタカナの数
-pub const RIGHT: Dir = false;
-pub const DOWN: Dir = true;
 
 // ヘルパー関数
 fn rand_int(l: i64, r: i64) -> i64 {
@@ -141,12 +139,13 @@ impl State {
     }
 
     // 単語を配置
-    fn put_word(&mut self, word_index: usize, mut x: i32, mut y: i32, dir: Dir) {
+    fn put_word(&mut self, word_index: usize, mut x: i32, mut y: i32, dir: &Direction) {
         self.is_used_words[word_index] = true;
         let word = self.shared_data.words[word_index].clone(); // クローンして借用問題を回避
         let word_len = word.len() as i32;
 
-        let (dx, dy) = if dir == DOWN { (1, 0) } else { (0, 1) };
+        // let (dx, dy) = if dir == DOWN { (1, 0) } else { (0, 1) };
+        let (dx, dy) = dir.get_dxdy();
 
         self.expand_state(x, y, x + (word_len + 1) * dx, y + (word_len + 1) * dy);
 
@@ -169,19 +168,17 @@ impl State {
             let ny = y + (1 + i) * dy as usize;
             assert!(self.state[nx][ny] == 0 || word[i] == self.state[nx][ny]);
             self.state[nx][ny] = word[i];
-            if dir == DOWN {
-                self.down[nx][ny] = true;
-            }
-            if dir == RIGHT {
-                self.right[nx][ny] = true;
-            }
+            match dir {
+                Direction::RIGHT => self.right[nx][ny] = true,
+                Direction::DOWN => self.down[nx][ny] = true,
+            };
         }
 
         self.evaluate();
     }
 
     fn put_word_action(&mut self, act: &Action) {
-        self.put_word(act.word_index, act.x, act.y, act.dir);
+        self.put_word(act.word_index, act.x, act.y, &act.dir);
     }
 
     // 初期状態設定
@@ -192,55 +189,56 @@ impl State {
         self.is_used_words[idx] = true;
         self.expand_state(0, 0, 0, word_len + 1);
 
-        self.put_word(idx, 0, 0, RIGHT);
+        self.put_word(idx, 0, 0, &Direction::RIGHT);
     }
 
     // 重複エラー検出
-    fn detecting_overlap_error(&self, c: u8, x: usize, y: usize, dir: Dir) -> bool {
+    fn detecting_overlap_error(&self, c: u8, x: usize, y: usize, dir: &Direction) -> bool {
         if CHAR_BEGIN <= self.state[x][y] && c != self.state[x][y] {
             return true;
         }
 
-        if dir == RIGHT {
-            if self.right[x][y] {
-                return true;
-            }
-            if self.down[x][y] {
-                return false;
-            }
+        match dir {
+            Direction::RIGHT => {
+                if self.right[x][y] {
+                    return true;
+                }
+                if self.down[x][y] {
+                    return false;
+                }
 
-            if x > 0 && self.right[x - 1][y] {
-                return true;
-            }
-            if x + 1 < self.h && self.right[x + 1][y] {
-                return true;
-            }
-        }
+                if x > 0 && self.right[x - 1][y] {
+                    return true;
+                }
+                if x + 1 < self.h && self.right[x + 1][y] {
+                    return true;
+                }
+            },
+            Direction::DOWN => {
+                if self.down[x][y] {
+                    return true;
+                }
+                if self.right[x][y] {
+                    return false;
+                }
 
-        if dir == DOWN {
-            if self.down[x][y] {
-                return true;
-            }
-            if self.right[x][y] {
-                return false;
-            }
-
-            if y > 0 && self.down[x][y - 1] {
-                return true;
-            }
-            if y + 1 < self.w && self.down[x][y + 1] {
-                return true;
-            }
+                if y > 0 && self.down[x][y - 1] {
+                    return true;
+                }
+                if y + 1 < self.w && self.down[x][y + 1] {
+                    return true;
+                }
+            },
         }
         false
     }
 
     // 重複数を取得
-    fn get_overlap_count(&self, word: &[u8], x: i32, y: i32, dir: Dir) -> u8 {
+    fn get_overlap_count(&self, word: &[u8], x: i32, y: i32, dir: &Direction) -> u8 {
         let len = word.len();
         let mut overlap_count = 0u8;
 
-        let (dx, dy) = if dir == DOWN { (1, 0) } else { (0, 1) };
+        let (dx, dy) = dir.get_dxdy();
 
         if is_range_2d(x, y, 0, 0, self.h as i32, self.w as i32) && self.state[x as usize][y as usize] != 0 {
             return 0;
@@ -274,8 +272,7 @@ impl State {
     // 拡張タイル数をカウント
     fn count_expand_tile(&self, a: &Action) -> i32 {
         let word_len = self.shared_data.words[a.word_index].len() as i32;
-        let _dx = if a.dir == DOWN { 1 } else { 0 };
-        let _dy = if a.dir == RIGHT { 1 } else { 0 };
+        let (_dx, _dy) = a.dir.get_dxdy();
 
         let xi = a.x;
         let yi = a.y;
@@ -306,8 +303,8 @@ impl State {
     }
 
     // アクション作成
-    fn make_action(&self, x: i32, y: i32, dir: Dir, word_index: usize) -> Action {
-        let overlap_count = self.get_overlap_count(&self.shared_data.words[word_index], x, y, dir);
+    fn make_action(&self, x: i32, y: i32, dir: Direction, word_index: usize) -> Action {
+        let overlap_count = self.get_overlap_count(&self.shared_data.words[word_index], x, y, &dir);
         let mut action = Action {
             eval: 0,
             x,
@@ -331,11 +328,11 @@ impl State {
 
             for x in (-word_len - 5)..(self.h as i32) {
                 for y in (-word_len - 5)..(self.w as i32) {
-                    let right_action = self.make_action(x, y, RIGHT, i);
+                    let right_action = self.make_action(x, y, Direction::RIGHT, i);
                     if right_action.overlap_count > 0 {
                         ret.push(right_action);
                     }
-                    let down_action = self.make_action(x, y, DOWN, i);
+                    let down_action = self.make_action(x, y, Direction::DOWN, i);
                     if down_action.overlap_count > 0 {
                         ret.push(down_action);
                     }
@@ -471,7 +468,7 @@ impl State {
                                     y: i as u32
                                 },
                                 reading: int_to_katakana(&horizontal_word),
-                                direction: RIGHT
+                                direction: Direction::RIGHT,
                             }
                         );
                     }
@@ -496,7 +493,7 @@ impl State {
                                     y: i as u32
                                 },
                                 reading: int_to_katakana(&vertical_word),
-                                direction: DOWN
+                                direction: Direction::DOWN,
                             }
                         );
                     }
@@ -566,7 +563,7 @@ impl State {
                 surface: word_surface,
                 start_position: word.start_position.clone(),
                 length: word.reading.chars().count() as u32,
-                direction: if word.direction == RIGHT { "across".to_string() } else { "down".to_string() },
+                direction: word.direction.clone(),
                 context_position: context_position,
             };
             draft_clues.push(draft_clue);

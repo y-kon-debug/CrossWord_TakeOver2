@@ -2,7 +2,30 @@ use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
 
-pub type Dir = bool;
+#[derive(Clone, Debug)]
+pub enum Direction {
+    RIGHT,
+    DOWN
+}
+
+impl std::fmt::Display for Direction {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let s = match self {
+            Direction::RIGHT => "across",
+            Direction::DOWN => "down",
+        };
+        write!{f, "{s}"}
+    }
+}
+
+impl Direction {
+    pub fn get_dxdy(&self) -> (i32, i32) {
+        match self {
+            Direction::RIGHT => (0, 1),
+            Direction::DOWN => (1, 0),
+        }
+    }
+}
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Cell {
@@ -42,7 +65,7 @@ impl Clue {
             answer: draft.answer.clone(),
             start_position: draft.start_position.clone(),
             length: draft.length,
-            direction: draft.direction.clone(),
+            direction: draft.direction.to_string(),
             additional_hint: additional_hint,
         }
     }
@@ -55,7 +78,7 @@ pub struct DraftClue {
     pub surface: String,
     pub start_position: Position,
     pub length: u32,
-    pub direction: String,
+    pub direction: Direction,
     pub context_position: (usize, Range<usize>),
 }
 
@@ -63,7 +86,7 @@ pub struct DraftClue {
 pub struct Word {
     pub start_position: Position,
     pub reading: String,
-    pub direction: Dir,
+    pub direction: Direction,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -121,4 +144,21 @@ pub struct Clues {
 pub struct DraftClues {
     pub across: Vec<DraftClue>,
     pub down: Vec<DraftClue>,
+}
+
+#[cfg(test)]
+mod Test {
+    use crate::Direction;
+
+    #[test]
+    fn direction_to_string() {
+        let right_exp = "across";
+        let down_exp = "down";
+
+        let right = Direction::RIGHT;
+        let down = Direction::DOWN;
+
+        assert_eq!(right.to_string(), right_exp);
+        assert_eq!(down.to_string(), down_exp);
+    }
 }

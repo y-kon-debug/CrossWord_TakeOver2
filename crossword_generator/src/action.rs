@@ -1,4 +1,4 @@
-use crate::types::Dir;
+use crate::types::Direction;
 
 // アクション構造体
 #[derive(Debug, Clone)]
@@ -6,7 +6,7 @@ pub struct Action {
     pub eval: i64,
     pub x: i32,
     pub y: i32,
-    pub dir: Dir,
+    pub dir: Direction,
     pub word_index: usize,
     pub overlap_count: u8,
 }
