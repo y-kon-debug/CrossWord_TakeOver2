@@ -83,7 +83,7 @@ impl State {
     const OVERLAP_WEIGHT: i64 = 1000;
     const IMPORTANCE_WEIGHT: f64 = 1.0;
 
-    // コンストラクタ
+    // 1単語配置を終えた状態の盤面を作成する
     pub(crate) fn new(shared_data: Arc<SharedWordData>, init_word_index: Option<usize>) -> Self {
         let word_num = shared_data.words.len();
         let mut state = Self {
@@ -97,7 +97,10 @@ impl State {
             shared_data,
         };
 
-        state.init_state(init_word_index);
+        let idx = init_word_index.unwrap_or_else(|| rand_int(0, word_num as i64 - 1) as usize);
+        state.is_used_words[idx] = true;
+        state.put_word(idx, 0, 0, &Direction::RIGHT);
+
         state
     }
 
@@ -210,15 +213,6 @@ impl State {
         }
 
         self.evaluated_score = self.evaluate();
-    }
-
-    // 初期状態設定
-    fn init_state(&mut self, init_word_index: Option<usize>) {
-        let n = self.shared_data.words.len() as i64;
-        let idx = init_word_index.unwrap_or_else(|| rand_int(0, n - 1) as usize);
-
-        self.is_used_words[idx] = true;
-        self.put_word(idx, 0, 0, &Direction::RIGHT);
     }
 
     // 重複エラー検出
