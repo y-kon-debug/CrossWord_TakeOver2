@@ -301,30 +301,30 @@ impl State {
     }
 
     // 拡張タイル数をカウント
-    // TODO: この関数の中身は精査する必要がある
-    //       directionを使わないでもexpand_tilesって計算できるんだっけ？
-    fn count_expand_tile(&self, x: i32, y: i32, word_index: usize) -> i32 {
-        let word_len = self.shared_data.words[word_index].len() as i32;
-        // let (_dx, _dy) = a.dir.get_dxdy();
-
-        let xj = x + word_len + 2;
-        let yj = y + word_len + 2;
-        let dh = max(0, -x) + max(0, xj - self.h as i32);
-        let dw = max(0, -y) + max(0, yj - self.w as i32);
-        dh * self.w as i32 + self.h as i32 * dw + dh * dw
+    fn count_expand_tile(&self, x: i32, y: i32, word_length: usize, dir: &Direction) -> usize {
+        let expand_count = self.calc_expand_width(x, y, word_length, dir);
+        
+        match dir {
+            Direction::DOWN => {
+                expand_count * self.w
+            },
+            Direction::RIGHT => {
+                expand_count * self.h
+            }
+        }
     }
 
     // アクション作成
     fn make_action(&self, x: i32, y: i32, dir: Direction, word_index: usize) -> Option<Action> {
         let word_length = self.shared_data.words[word_index].len();
         let word_importance = self.shared_data.importances[word_index];
-        let expand_tiles_count = self.count_expand_tile(x, y, word_index);
         let overlap_count = self.get_overlap_count(&self.shared_data.words[word_index], x, y, &dir);
 
         if overlap_count == 0 {
             None
         }
         else {
+            let expand_tiles_count = self.count_expand_tile(x, y, word_length, &dir) as i32;
             Some(Action::new(
                 x,
                 y,
