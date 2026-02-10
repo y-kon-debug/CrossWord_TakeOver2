@@ -212,10 +212,6 @@ impl State {
         self.evaluated_score = self.evaluate();
     }
 
-    fn put_word_action(&mut self, act: &Action) {
-        self.put_word(act.word_index, act.x, act.y, &act.dir);
-    }
-
     // 初期状態設定
     fn init_state(&mut self, init_word_index: Option<usize>) {
         let n = self.shared_data.words.len() as i64;
@@ -417,10 +413,10 @@ impl State {
         actions.sort_by(|a, b| b.eval.cmp(&a.eval));
 
         let mut ret = Vec::new();
-        for i in 0..min(actions.len(), x) {
-            let mut tmp = self.clone();
-            tmp.put_word_action(&actions[i]);
-            ret.push(tmp);
+        for action in actions.iter().take(x) {
+            let mut next_state = self.clone();
+            next_state.put_word(action.word_index, action.x, action.y, &action.dir);
+            ret.push(next_state);
         }
         ret
     }
