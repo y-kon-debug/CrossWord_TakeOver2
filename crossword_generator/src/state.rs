@@ -14,7 +14,6 @@ use crate::types::Word;
 
 // 定数
 const CHAR_BEGIN: u8 = 1; // ア == CHAR_BEGIN == 1
-// const CHAR_NUM: u8 = 81; // カタカナの数
 
 fn rand_int(l: i64, r: i64) -> i64 {
     rand::thread_rng().gen_range(l..=r)
@@ -80,6 +79,9 @@ impl Clone for State {
 impl State {
     const DENSITY_BONUS_WEIGHT: i64 = 50;
     const OVER_SIZE_WEIGHT: i64 = -5000;
+    const WORD_COUNT_BONUS: i64 = 200;
+    const OVERLAP_WEIGHT: i64 = 1000;
+    const IMPORTANCE_WEIGHT: f64 = 1.0;
 
     // コンストラクタ
     pub(crate) fn new(shared_data: Arc<SharedWordData>, init_word_index: Option<usize>) -> Self {
@@ -178,7 +180,6 @@ impl State {
         let word = self.shared_data.words[word_index].clone();
         let word_len = word.len() as i32;
 
-        // let (dx, dy) = if dir == DOWN { (1, 0) } else { (0, 1) };
         let (dx, dy) = dir.get_dxdy();
 
         self.expand_state(x, y, word.len(), dir);
@@ -208,7 +209,7 @@ impl State {
             };
         }
 
-        self.evaluate();
+        self.evaluated_score = self.evaluate();
     }
 
     fn put_word_action(&mut self, act: &Action) {
@@ -363,13 +364,11 @@ impl State {
         ret
     }
 
-    // 評価
-    fn evaluate(&mut self) -> i64 {
+    #[must_use]
+    fn evaluate(&self) -> i64 {
         let mut eval = 0;
-        let overlap_weight = 1000;
-        let importance_weight = 1;
         let mut cnt2 = 0;
-        let mut white = 0;
+        let mut white: i64 = 0;
 
         for i in 0..self.h {
             for j in 0..self.w {
@@ -383,46 +382,38 @@ impl State {
             }
         }
 
+        // 単語交差ボーナス
+        eval += cnt2 * Self::OVERLAP_WEIGHT;
+
+        // 白セルボーナス
+        eval += white * Self::DENSITY_BONUS_WEIGHT;
+
+        // 使用単語数ボーナス
+        let used_word_count = self.is_used_words.iter().filter(|&&used| used).count() as i64;
+        eval += used_word_count * Self::WORD_COUNT_BONUS;
+
+        // 盤面サイズペナルティ
+        if self.h > 10 {
+            eval += (self.h - 10usize) as i64 * Self::OVER_SIZE_WEIGHT;
+        }
+        if self.w > 10 {
+            eval += (self.w - 10usize) as i64 * Self::OVER_SIZE_WEIGHT;
+        }
+
         // 使用済み単語の重要度の合計を計算
         let used_importance_sum: f64 = self.is_used_words
             .iter()
             .enumerate()
             .filter_map(|(i, &used)| if used { Some(self.shared_data.importances[i]) } else { None })
             .sum();
+        eval += (Self::IMPORTANCE_WEIGHT * used_importance_sum) as i64;
 
-        eval += cnt2 * overlap_weight;
-
-        // 白セル率ボーナス → 白セル密度ボーナス
-        let density_bonus = (white as f64 * Self::DENSITY_BONUS_WEIGHT as f64) as i64;
-        eval += density_bonus;
-
-        // 使用単語数ボーナス
-        let used_word_count = self.is_used_words.iter().filter(|&&used| used).count();
-        let word_count_bonus = (used_word_count as f64 * 200.0) as i64; // 単語1個につき200点
-        eval += word_count_bonus;
-
-        // // 盤面サイズボーナス
-        // let size_bonus = if used_word_count > 0 { ((self.h * self.w) as f64 * Action::SIZE_BONUS_WEIGHT as f64) as ScoreT } else { 0 as ScoreT };
-        // eval += size_bonus;
-
-        if self.h > 10 {
-            eval += (self.h - 10usize) as i64 * Self::OVER_SIZE_WEIGHT;
-        }
-
-        if self.w > 10 {
-            eval += (self.w - 10usize) as i64 * Self::OVER_SIZE_WEIGHT;
-        }
-
-        eval += (importance_weight as f64 * used_importance_sum) as i64;
-
-        self.evaluated_score = eval;
         eval
     }
 
-    // 上位x個の状態を生成
+    // 上位x位までの次の配置を終えた盤面を作成する
     pub(crate) fn best_x_state(&self, x: usize) -> Vec<State> {
         let mut actions = self.get_actions();
-        // println!{"get_action: {}", actions.len()};
         actions.sort_by(|a, b| b.eval.cmp(&a.eval));
 
         let mut ret = Vec::new();
