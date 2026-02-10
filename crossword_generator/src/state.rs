@@ -20,6 +20,13 @@ fn rand_int(l: i64, r: i64) -> i64 {
     rand::thread_rng().gen_range(l..=r)
 }
 
+/// 重なっていることが確定している2つの半開区間x, yに対して、重複する部分の長さを算出する
+fn range_overlap_length(x: Range<i32>, y: Range<i32>) -> usize {
+    let overlap_start = max(x.start, y.start);
+    let overlap_end = min(x.end, y.end);
+    return (overlap_end - overlap_start) as usize;
+}
+
 // 共有単語データ構造体
 #[derive(Debug)]
 pub struct SharedWordData {
@@ -96,16 +103,55 @@ impl State {
         return (0..self.h).contains(&v_index) && (0..self.w).contains(&h_index);
     }
 
-    // 盤面拡張
-    fn expand_state(&mut self, xi: i32, yi: i32, xj: i32, yj: i32) {
-        let dx = max(0, -xi) as usize;
-        let dy = max(0, -yi) as usize;
-        let nh = max(self.h + dx, (xj + 1 + dx as i32) as usize);
-        let nw = max(self.w + dy, (yj + 1 + dy as i32) as usize);
+    /// 長さlengthの単語を、state[x][y]に頭のsafeboxを合わせてdir方向に配置するとき、
+    /// 左右もしくは上下合わせて何列もしくは何行拡張する必要があるのかを計算する
+    fn calc_expand_width(&self, x: i32, y: i32, length: usize, dir: &Direction) -> usize {
+        /*
+        ■: safebox, □: 文字マス, ・: 半開区間終わり
 
-        if self.h == nh && self.w == nw {
+        x       : -03 -02 -01 000 001 002 003 004 005 006 007
+        current :              ■   □   □   □   ■   ・
+        case 1  :  ■   □   □   □   ■   ・
+        case 2  :                          ■   □   □   ■   ・
+        case 3  :          ■   □   □   □   □   □   □   ■   ・
+        case 4  :                  ■   □   □   ■   ・
+
+        それぞれのcaseでoriginalと重複する部分の長さを考えたい。
+        これがわかると盤面の左右合わせて何行 or 列足せばいいのかわかるため。
+        単語の(safebox含めた)開始位置をxとすると、
+        重なり始める部分の座標は max(0, x)。
+        重なり終わる部分の座標は min(5, x + length + 2) = min(元幅, x + length + 2)。
+        重なる部分の長さは　終わり - 始め
+        */
+        let overlap_count = match dir {
+            Direction::DOWN => {
+                range_overlap_length(0..self.h as i32, x..(x + length as i32 + 2))
+            },
+            Direction::RIGHT => {
+                range_overlap_length(0..self.w as i32, y..(y + length as i32 + 2))
+            }
+        };
+        
+        length + 2 - overlap_count
+    }
+
+    /// 長さlengthの単語を、state[x][y]に頭のsafeboxを合わせてdir方向に配置するとしたときに
+    /// 単語が盤面内に収まるように盤面を拡張する。
+    /// 何もしなくとも収まるのであれば、なにもしない。
+    fn expand_state(&mut self, x: i32, y: i32, length: usize, dir: &Direction) {
+        let expand_count = self.calc_expand_width(x, y, length, dir);
+        if expand_count == 0 {
             return;
         }
+        
+        let (dh, dw) = dir.get_dxdy();
+        let nh = max(1_usize, self.h + expand_count * dh as usize);
+        let nw = max(1_usize, self.w + expand_count * dw as usize);
+
+        // x, y < 0 
+        //   => 盤面左側 or 上側に単語を配置する際にはみ出した分をそれぞれずらして調整する 
+        let vertical_shift = max(0, -x) as usize;
+        let horizontal_shift = max(0, -y) as usize;
 
         let mut nstate = vec![vec![0u8; nw]; nh];
         let mut nright = vec![vec![false; nw]; nh];
@@ -113,9 +159,9 @@ impl State {
 
         for i in 0..self.h {
             for j in 0..self.w {
-                nstate[i + dx][j + dy] = self.state[i][j];
-                nright[i + dx][j + dy] = self.right[i][j];
-                ndown[i + dx][j + dy] = self.down[i][j];
+                nstate[i + vertical_shift][j + horizontal_shift] = self.state[i][j];
+                nright[i + vertical_shift][j + horizontal_shift] = self.right[i][j];
+                ndown[i + vertical_shift][j + horizontal_shift] = self.down[i][j];
             }
         }
 
@@ -135,7 +181,7 @@ impl State {
         // let (dx, dy) = if dir == DOWN { (1, 0) } else { (0, 1) };
         let (dx, dy) = dir.get_dxdy();
 
-        self.expand_state(x, y, x + (word_len + 1) * dx, y + (word_len + 1) * dy);
+        self.expand_state(x, y, word.len(), dir);
 
         if x < 0 { x = 0; }
         if y < 0 { y = 0; }
@@ -174,10 +220,7 @@ impl State {
         let n = self.shared_data.words.len() as i64;
         let idx = init_word_index.unwrap_or_else(|| rand_int(0, n - 1) as usize);
 
-        let word_len = self.shared_data.words[idx].len() as i32;
         self.is_used_words[idx] = true;
-        self.expand_state(0, 0, 0, word_len + 1);
-
         self.put_word(idx, 0, 0, &Direction::RIGHT);
     }
 
@@ -581,5 +624,23 @@ impl PartialOrd for State {
 impl Ord for State {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         self.evaluated_score.cmp(&other.evaluated_score)
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::range_overlap_length;
+
+    #[test]
+    fn range_overlap_length_calc_is_correct() {
+        let case1 = range_overlap_length(0..5, -3..2);
+        let case2 = range_overlap_length(0..5, 3..7);
+        let case3 = range_overlap_length(0..5, -1..7);
+        let case4 = range_overlap_length(0..5, 1..5);
+
+        assert_eq!(case1, 2);
+        assert_eq!(case2, 2);
+        assert_eq!(case3, 5);
+        assert_eq!(case4, 4);
     }
 }
