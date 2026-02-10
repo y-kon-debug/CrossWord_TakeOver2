@@ -148,7 +148,7 @@ pub struct DraftClues {
 
 #[cfg(test)]
 mod Test {
-    use crate::Direction;
+    use crate::types::Direction;
 
     #[test]
     fn direction_to_string() {
