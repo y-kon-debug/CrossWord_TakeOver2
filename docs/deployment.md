@@ -11,6 +11,7 @@ flowchart BT
     S -->|as a dependency| crossword_generator
     S -->|via WebAPI| R(AWS S3)
     web_crossword -->|via WebAPI| R
+    text_extractor -->|via WebAPI| CV(Google Cloud Vision)
 ```
 
 ## 前提条件
