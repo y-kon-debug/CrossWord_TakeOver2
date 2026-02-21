@@ -4,6 +4,10 @@
 
 クロスワード生成機本体です。[ryusuke920](https://github.com/fun-imlab/ryusuke920) で実装されたC++のクロスワード生成機のRust実装です。
 
+## docs
+
+ドキュメントをまとめたフォルダです。引き継ぎ用
+
 ## original
 
 [ryusuke920](https://github.com/fun-imlab/ryusuke920) のクロスワード生成機をそのまま持ってきたりした実験用フォルダです。参照不要。
