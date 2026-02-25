@@ -110,7 +110,7 @@ impl State {
 
     /// 長さlengthの単語を、state[x][y]に頭のsafeboxを合わせてdir方向に配置するとき、
     /// 左右もしくは上下合わせて何列もしくは何行拡張する必要があるのかを計算する
-    fn calc_expand_width(&self, x: i32, y: i32, length: usize, dir: &Direction) -> usize {
+    fn calc_expand_width(&self, x: i32, y: i32, length: usize, dir: &Direction) -> (usize, usize) {
         /*
         ■: safebox, □: 文字マス, ・: 半開区間終わり
 
@@ -137,21 +137,25 @@ impl State {
             }
         };
         
-        length + 2 - overlap_count
+        let (dh, dw) = dir.get_dxdy();
+        (
+            (length + 2 - overlap_count) * dh as usize,
+            (length + 2 - overlap_count) * dw as usize
+        )
     }
 
     /// 長さlengthの単語を、state[x][y]に頭のsafeboxを合わせてdir方向に配置するとしたときに
     /// 単語が盤面内に収まるように盤面を拡張する。
     /// 何もしなくとも収まるのであれば、なにもしない。
     fn expand_state(&mut self, x: i32, y: i32, length: usize, dir: &Direction) {
-        let expand_count = self.calc_expand_width(x, y, length, dir);
-        if expand_count == 0 {
+        let (h_expand_count, w_expand_count) = self.calc_expand_width(x, y, length, dir);
+        if h_expand_count == 0 && w_expand_count == 0 {
             return;
         }
         
-        let (dh, dw) = dir.get_dxdy();
-        let nh = max(1_usize, self.h + expand_count * dh as usize);
-        let nw = max(1_usize, self.w + expand_count * dw as usize);
+        // 盤面サイズ0がコーナーケース。1とmaxを取ることで回避
+        let nh = max(1_usize, self.h + h_expand_count);
+        let nw = max(1_usize, self.w + w_expand_count);
 
         // x, y < 0 
         //   => 盤面左側 or 上側に単語を配置する際にはみ出した分をそれぞれずらして調整する 
@@ -293,14 +297,14 @@ impl State {
 
     // 拡張タイル数をカウント
     fn count_expand_tile(&self, x: i32, y: i32, word_length: usize, dir: &Direction) -> usize {
-        let expand_count = self.calc_expand_width(x, y, word_length, dir);
+        let (h_expand_count, w_expand_count) = self.calc_expand_width(x, y, word_length, dir);
         
         match dir {
             Direction::DOWN => {
-                expand_count * self.w
+                h_expand_count * self.w
             },
             Direction::RIGHT => {
-                expand_count * self.h
+                w_expand_count * self.h
             }
         }
     }
