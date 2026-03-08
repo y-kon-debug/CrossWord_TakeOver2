@@ -125,4 +125,11 @@ mod tests {
         let expected = "helloworld testcase";
         assert_eq!(fix_japanese_line_breaks(input), expected);
     }
+
+    #[test]
+    fn shakespeare_01() {
+        let input = "To be, \nor not to be,      that is the\n question.";
+        let expected = "To be, or not to be, that is the question.";
+        assert_eq!(format_text(input), expected);
+    }
 }
