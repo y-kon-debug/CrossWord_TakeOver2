@@ -17,7 +17,7 @@ pub(crate) async fn analyze_text(
     let word_analyzer_url = env::var("WORD_ANALYZER_URL")
         .unwrap_or_else(|_| DEFAULT_WORD_ANALYZER_URL.to_string());
 
-    let endpoint = format!("{}/tokenize", word_analyzer_url);
+    let endpoint = format!("{}/tokenize_japanese", word_analyzer_url);
     let request = TextRequest { text };
 
     match send_request(client, &endpoint, &request).await {

@@ -1,6 +1,6 @@
-use serde::Serialize;
+use serde::{Serialize, Deserialize};
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Position {
     pub char_start: usize,
     pub char_end: usize,
@@ -19,7 +19,7 @@ impl Position {
     }
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Token {
     pub word: String,
     pub katakana: String,
@@ -43,7 +43,7 @@ impl Token {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct TokenResponse {
     pub tokens: Vec<Token>,
 }

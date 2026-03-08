@@ -13,3 +13,4 @@ anyhow = "1.0"
 tower = "0.4"
 tower-http = { version = "0.5", features = ["cors"] }
 zstd = "0.13"
+reqwest = { version = "0.11", features = ["json"] }
