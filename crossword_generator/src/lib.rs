@@ -6,6 +6,7 @@ mod kana;
 mod types;
 mod clue;
 mod action;
+mod math_util;
 mod state;
 
 pub use kana::{katakana_to_int, int_to_katakana};

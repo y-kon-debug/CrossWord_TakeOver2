@@ -1,6 +1,5 @@
 use anyhow::Result;
-use rand::Rng;
-use std::cmp::{max, min};
+use std::cmp::max;
 use std::ops::Range;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -9,22 +8,12 @@ use crate::kana::{katakana_to_int, int_to_katakana};
 use crate::types::{Cell, DraftClue, DraftCrosswordPuzzle, Position, Size};
 use crate::action::Action;
 use crate::types::Direction;
+use crate::math_util::{rand_int, range_overlap_length};
 
 use crate::types::Word;
 
 // 定数
 const CHAR_BEGIN: u8 = 1; // ア == CHAR_BEGIN == 1
-
-fn rand_int(l: i64, r: i64) -> i64 {
-    rand::thread_rng().gen_range(l..=r)
-}
-
-/// 重なっていることが確定している2つの半開区間x, yに対して、重複する部分の長さを算出する
-fn range_overlap_length(x: Range<i32>, y: Range<i32>) -> usize {
-    let overlap_start = max(x.start, y.start);
-    let overlap_end = min(x.end, y.end);
-    return (overlap_end - overlap_start) as usize;
-}
 
 // 共有単語データ構造体
 #[derive(Debug)]
@@ -609,23 +598,5 @@ impl PartialOrd for State {
 impl Ord for State {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         self.evaluated_score.cmp(&other.evaluated_score)
-    }
-}
-
-#[cfg(test)]
-mod test {
-    use super::range_overlap_length;
-
-    #[test]
-    fn range_overlap_length_calc_is_correct() {
-        let case1 = range_overlap_length(0..5, -3..2);
-        let case2 = range_overlap_length(0..5, 3..7);
-        let case3 = range_overlap_length(0..5, -1..7);
-        let case4 = range_overlap_length(0..5, 1..5);
-
-        assert_eq!(case1, 2);
-        assert_eq!(case2, 2);
-        assert_eq!(case3, 5);
-        assert_eq!(case4, 4);
     }
 }
