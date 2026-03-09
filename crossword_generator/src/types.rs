@@ -104,7 +104,7 @@ pub struct CrosswordPuzzle {
     pub size: Size,
     pub grid: Vec<Vec<Cell>>,
     pub clues: Clues,
-    pub language: String, // "ja"固定
+    pub language: String,
 }
 
 impl CrosswordPuzzle {

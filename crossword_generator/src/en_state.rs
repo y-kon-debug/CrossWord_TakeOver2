@@ -1,20 +1,28 @@
+use anyhow::Result;
+use common_models::token::Token;
+use std::cmp::max;
+use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use crate::kana::int_to_katakana;
+use crate::types::{Cell, DraftClue, DraftCrosswordPuzzle, Position, Size};
+use crate::action::Action;
+use crate::types::Direction;
+use crate::math_util::{rand_int, range_overlap_length};
+
+use crate::types::Word;
+
 // 共有単語データ構造体
 #[derive(Debug)]
 pub struct EnSharedWordData {
-    pub words: Vec<Vec<u8>>,
-    pub word_surfaces: Vec<String>,
-    pub contexts: Vec<(usize, Range<usize>)>,
-    pub importances: Vec<f64>,
+    pub words: Vec<Token>,
 }
 
 impl EnSharedWordData {
     pub fn new(
-        words: Vec<Vec<u8>>,
-        word_surfaces: Vec<String>,
-        contexts: Vec<(usize, Range<usize>)>,
-        importances: Vec<f64>,
+        words: Vec<Token>,
     ) -> Self {
-        Self { words, word_surfaces, contexts, importances }
+        Self { words }
     }
 }
 
@@ -30,5 +38,579 @@ pub struct EnState {
     pub evaluated_score: i64,
 
     // Immutable shared data
-    shared_data: Arc<SharedWordData>,
+    shared_data: Arc<EnSharedWordData>,
+}
+
+impl Clone for EnState {
+    fn clone(&self) -> Self {
+        Self {
+            h: self.h,
+            w: self.w,
+            state: self.state.clone(),
+            right: self.right.clone(),
+            down: self.down.clone(),
+            is_used_words: self.is_used_words.clone(),
+            evaluated_score: self.evaluated_score,
+            shared_data: Arc::clone(&self.shared_data), // Reference clone only
+        }
+    }
+}
+
+impl EnState {
+    const DENSITY_BONUS_WEIGHT: i64 = 50;
+    const OVER_SIZE_WEIGHT: i64 = -5000;
+    const WORD_COUNT_BONUS: i64 = 200;
+    const OVERLAP_WEIGHT: i64 = 1000;
+    const IMPORTANCE_WEIGHT: f64 = 1.0;
+
+    // 1単語配置を終えた状態の盤面を作成する
+    pub(crate) fn new(shared_data: Arc<EnSharedWordData>, init_word_index: Option<usize>) -> Self {
+        let word_num = shared_data.words.len();
+        let mut state = Self {
+            h: 0,
+            w: 0,
+            state: Vec::new(),
+            right: Vec::new(),
+            down: Vec::new(),
+            is_used_words: vec![false; word_num],
+            evaluated_score: 0,
+            shared_data,
+        };
+
+        let idx = init_word_index.unwrap_or_else(|| rand_int(0, word_num as i64 - 1) as usize);
+        state.is_used_words[idx] = true;
+        state.put_word(idx, 0, 0, &Direction::RIGHT);
+
+        state
+    }
+
+    fn is_inside(&self, v_index: usize, h_index: usize) -> bool {
+        return (0..self.h).contains(&v_index) && (0..self.w).contains(&h_index);
+    }
+
+    /// 長さlengthの単語を、state[x][y]に頭のsafeboxを合わせてdir方向に配置するとき、
+    /// 左右もしくは上下合わせて何列もしくは何行拡張する必要があるのかを計算する
+    fn calc_expand_width(&self, x: i32, y: i32, length: usize, dir: &Direction) -> (usize, usize) {
+        /*
+        ■: safebox, □: 文字マス, ・: 半開区間終わり
+
+        x       : -03 -02 -01 000 001 002 003 004 005 006 007
+        current :              ■   □   □   □   ■   ・
+        case 1  :  ■   □   □   □   ■   ・
+        case 2  :                          ■   □   □   ■   ・
+        case 3  :          ■   □   □   □   □   □   □   ■   ・
+        case 4  :                  ■   □   □   ■   ・
+
+        それぞれのcaseでoriginalと重複する部分の長さを考えたい。
+        これがわかると盤面の左右合わせて何行 or 列足せばいいのかわかるため。
+        単語の(safebox含めた)開始位置をxとすると、
+        重なり始める部分の座標は max(0, x)。
+        重なり終わる部分の座標は min(5, x + length + 2) = min(元幅, x + length + 2)。
+        重なる部分の長さは　終わり - 始め
+        */
+        let overlap_count = match dir {
+            Direction::DOWN => {
+                range_overlap_length(0..self.h as i32, x..(x + length as i32 + 2))
+            },
+            Direction::RIGHT => {
+                range_overlap_length(0..self.w as i32, y..(y + length as i32 + 2))
+            }
+        };
+        
+        let (dh, dw) = dir.get_dxdy();
+        (
+            (length + 2 - overlap_count) * dh as usize,
+            (length + 2 - overlap_count) * dw as usize
+        )
+    }
+
+    /// 長さlengthの単語を、state[x][y]に頭のsafeboxを合わせてdir方向に配置するとしたときに
+    /// 単語が盤面内に収まるように盤面を拡張する。
+    /// 何もしなくとも収まるのであれば、なにもしない。
+    fn expand_state(&mut self, x: i32, y: i32, length: usize, dir: &Direction) {
+        let (h_expand_count, w_expand_count) = self.calc_expand_width(x, y, length, dir);
+        if h_expand_count == 0 && w_expand_count == 0 {
+            return;
+        }
+        
+        // 盤面サイズ0がコーナーケース。1とmaxを取ることで回避
+        let nh = max(1_usize, self.h + h_expand_count);
+        let nw = max(1_usize, self.w + w_expand_count);
+
+        // x, y < 0 
+        //   => 盤面左側 or 上側に単語を配置する際にはみ出した分をそれぞれずらして調整する 
+        let vertical_shift = max(0, -x) as usize;
+        let horizontal_shift = max(0, -y) as usize;
+
+        let mut nstate = vec![vec![0u8; nw]; nh];
+        let mut nright = vec![vec![false; nw]; nh];
+        let mut ndown = vec![vec![false; nw]; nh];
+
+        for i in 0..self.h {
+            for j in 0..self.w {
+                nstate[i + vertical_shift][j + horizontal_shift] = self.state[i][j];
+                nright[i + vertical_shift][j + horizontal_shift] = self.right[i][j];
+                ndown[i + vertical_shift][j + horizontal_shift] = self.down[i][j];
+            }
+        }
+
+        self.state = nstate;
+        self.right = nright;
+        self.down = ndown;
+        self.h = nh;
+        self.w = nw;
+    }
+
+    // 単語を配置
+    fn put_word(&mut self, word_index: usize, mut x: i32, mut y: i32, dir: &Direction) {
+        self.is_used_words[word_index] = true;
+        let word = self.shared_data.words[word_index]
+            .katakana
+            .clone()
+            .as_bytes()
+            .to_ascii_lowercase();
+        let word_len = word.len() as i32;
+
+        let (dx, dy) = dir.get_dxdy();
+
+        self.expand_state(x, y, word.len(), dir);
+
+        if x < 0 { x = 0; }
+        if y < 0 { y = 0; }
+
+        let (x, y) = (x as usize, y as usize);
+
+        assert_eq!(self.state[x][y], 0);
+        self.down[x][y] = true;
+        self.right[x][y] = true;
+
+        let end_x = x + ((word_len + 1) * dx) as usize;
+        let end_y = y + ((word_len + 1) * dy) as usize;
+        self.down[end_x][end_y] = true;
+        self.right[end_x][end_y] = true;
+
+        for i in 0..word_len as usize {
+            let nx = x + (1 + i) * dx as usize;
+            let ny = y + (1 + i) * dy as usize;
+            assert!(self.state[nx][ny] == 0 || word[i] == self.state[nx][ny]);
+            self.state[nx][ny] = word[i];
+            match dir {
+                Direction::RIGHT => self.right[nx][ny] = true,
+                Direction::DOWN => self.down[nx][ny] = true,
+            };
+        }
+
+        self.evaluated_score = self.evaluate();
+    }
+
+    // 重複エラー検出
+    fn detecting_overlap_error(&self, c: u8, x: usize, y: usize, dir: &Direction) -> bool {
+        if self.state[x][y] > 0 && c != self.state[x][y] {
+            return true;
+        }
+
+        match dir {
+            Direction::RIGHT => {
+                if self.right[x][y] {
+                    return true;
+                }
+                if self.down[x][y] {
+                    return false;
+                }
+
+                if x > 0 && self.right[x - 1][y] {
+                    return true;
+                }
+                if x + 1 < self.h && self.right[x + 1][y] {
+                    return true;
+                }
+            },
+            Direction::DOWN => {
+                if self.down[x][y] {
+                    return true;
+                }
+                if self.right[x][y] {
+                    return false;
+                }
+
+                if y > 0 && self.down[x][y - 1] {
+                    return true;
+                }
+                if y + 1 < self.w && self.down[x][y + 1] {
+                    return true;
+                }
+            },
+        }
+        false
+    }
+
+    // 重複数を取得
+    fn get_overlap_count(&self, word: &[u8], x: i32, y: i32, dir: &Direction) -> i32 {
+        let len = word.len();
+        let mut overlap_count = 0;
+
+        let (dx, dy) = dir.get_dxdy();
+
+        if self.is_inside(x as usize, y as usize) && self.state[x as usize][y as usize] != 0 {
+            return 0;
+        }
+
+        for i in 0..len {
+            let nx = x + ((i as i32 + 1) * dx);
+            let ny = y + ((i as i32 + 1) * dy);
+            if !self.is_inside(nx as usize, ny as usize) {
+                continue;
+            }
+            let (nx, ny) = (nx as usize, ny as usize);
+            if self.detecting_overlap_error(word[i], nx, ny, dir) {
+                return 0;
+            }
+            if word[i] == self.state[nx][ny] {
+                overlap_count += 1;
+            }
+        }
+
+        let end_x = x + ((len as i32 + 1) * dx);
+        let end_y = y + ((len as i32 + 1) * dy);
+        if self.is_inside(end_x as usize, end_y as usize) && self.state[end_x as usize][end_y as usize] != 0 {
+            return 0;
+        }
+
+        overlap_count
+    }
+
+    // 拡張タイル数をカウント
+    fn count_expand_tile(&self, x: i32, y: i32, word_length: usize, dir: &Direction) -> usize {
+        let (h_expand_count, w_expand_count) = self.calc_expand_width(x, y, word_length, dir);
+        
+        match dir {
+            Direction::DOWN => {
+                h_expand_count * self.w
+            },
+            Direction::RIGHT => {
+                w_expand_count * self.h
+            }
+        }
+    }
+
+    // アクション作成
+    fn make_action(&self, x: i32, y: i32, dir: Direction, word_index: usize) -> Option<Action> {
+        let word = self.shared_data
+            .words[word_index]
+            .katakana
+            .clone()
+            .as_bytes()
+            .to_ascii_lowercase();
+            
+        let word_length = word.len();
+        let word_importance = self.shared_data.words[word_index].importance;
+        let overlap_count = self.get_overlap_count(&word, x, y, &dir);
+
+        if overlap_count == 0 {
+            None
+        }
+        else {
+            let expand_tiles_count = self.count_expand_tile(x, y, word_length, &dir) as i32;
+            Some(Action::new(
+                x,
+                y,
+                dir,
+                word_index,
+                Action::eval(
+                    word_length,
+                    word_importance,
+                    expand_tiles_count,
+                    overlap_count
+                ),
+            ))
+        }
+    }
+
+    // 可能なアクションを取得
+    fn get_actions(&self) -> Vec<Action> {
+        let mut ret = Vec::new();
+        for i in 0..self.shared_data.words.len() {
+            if self.is_used_words[i] {
+                continue;
+            }
+            let word_len = self.shared_data
+                .words[i]
+                .katakana
+                .clone()
+                .as_bytes()
+                .to_ascii_lowercase().len() 
+                as i32;
+
+            for x in (-word_len - 5)..(self.h as i32) {
+                for y in (-word_len - 5)..(self.w as i32) {
+                    if let Some(right_action) = self.make_action(x, y, Direction::RIGHT, i) {
+                        ret.push(right_action);
+                    }
+                    if let Some(down_action) = self.make_action(x, y, Direction::DOWN, i) {
+                        ret.push(down_action);
+                    }
+                }
+            }
+        }
+        ret
+    }
+
+    #[must_use]
+    fn evaluate(&self) -> i64 {
+        let mut eval = 0;
+        let mut cnt2 = 0;
+        let mut white: i64 = 0;
+
+        for i in 0..self.h {
+            for j in 0..self.w {
+                let tmp = (self.right[i][j] as i32) + (self.down[i][j] as i32);
+                if tmp == 2 {
+                    cnt2 += 1;
+                }
+                if tmp > 0 {
+                    white += 1;
+                }
+            }
+        }
+
+        // 単語交差ボーナス
+        eval += cnt2 * Self::OVERLAP_WEIGHT;
+
+        // 白セルボーナス
+        eval += white * Self::DENSITY_BONUS_WEIGHT;
+
+        // 使用単語数ボーナス
+        let used_word_count = self.is_used_words.iter().filter(|&&used| used).count() as i64;
+        eval += used_word_count * Self::WORD_COUNT_BONUS;
+
+        // 盤面サイズペナルティ
+        if self.h > 10 {
+            eval += (self.h - 10usize) as i64 * Self::OVER_SIZE_WEIGHT;
+        }
+        if self.w > 10 {
+            eval += (self.w - 10usize) as i64 * Self::OVER_SIZE_WEIGHT;
+        }
+
+        // 使用済み単語の重要度の合計を計算
+        let used_importance_sum: f64 = self.is_used_words
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &used)| if used { Some(self.shared_data.words[i].importance) } else { None })
+            .sum();
+        eval += (Self::IMPORTANCE_WEIGHT * used_importance_sum) as i64;
+
+        eval
+    }
+
+    // 上位x位までの次の配置を終えた盤面を作成する
+    pub(crate) fn best_x_state(&self, x: usize) -> Vec<EnState> {
+        let mut actions = self.get_actions();
+        actions.sort_by(|a, b| b.eval.cmp(&a.eval));
+
+        let mut ret = Vec::new();
+        for action in actions.iter().take(x) {
+            let mut next_state = self.clone();
+            next_state.put_word(action.word_index, action.x, action.y, &action.dir);
+            ret.push(next_state);
+        }
+        ret
+    }
+
+    #[allow(dead_code)] //デバッグ用に常にallowしておく
+    pub fn print_board(&self) {
+        println!("H: {}", self.h);
+        println!("W: {}", self.w);
+        for i in 0..self.h {
+            for j in 0..self.w {
+                if self.state[i][j] == 0 {
+                    print!(" ");
+                } else {
+                    let letter = std::str::from_utf8(&[self.state[i][j]]).unwrap().to_string();
+                    print!("{}", letter);
+                }
+                if j + 1 == self.w {
+                    println!();
+                } else {
+                    print!(" ");
+                }
+            }
+        }
+    }
+
+    // 単語の開始位置と方向を検出
+    fn find_words(&self) -> Vec<Word> {
+        let mut words = Vec::new();
+
+        for i in 0..self.h {
+            for j in 0..self.w {
+                if self.state[i][j] == 0 {
+                    continue;
+                }
+
+                let is_horizontal_head =
+                    self.right[i][j] && 
+                    self.state[i]
+                            .get(j-1)
+                            .is_none_or(|x| x == &0u8);
+                
+                if is_horizontal_head {
+                    let horizontal_word: Vec<u8> = self.state[i][j..(self.state[i].len())]
+                        .split(|chara| chara == &0u8)
+                        .nth(0)
+                        .unwrap_or_default()
+                        .to_vec();
+                    if horizontal_word.len() > 1 {
+                        let word = std::str::from_utf8(&horizontal_word).unwrap().to_string();
+                        words.push(
+                            Word {
+                                start_position: Position {
+                                    x: j as u32,
+                                    y: i as u32
+                                },
+                                reading: word,
+                                direction: Direction::RIGHT,
+                            }
+                        );
+                    }
+                }
+
+                let is_vertical_head =
+                    self.down[i][j] &&
+                    self.state
+                            .get(i-1)
+                            .is_none_or(|x| x[j] == 0u8);
+                
+                if is_vertical_head {
+                    let vertical_word: Vec<u8> = (i..(self.h))
+                        .map(|v_index| self.state[v_index][j])
+                        .take_while(|x| x != &0u8)
+                        .collect();
+                    if vertical_word.len() > 1 {
+                        let word = std::str::from_utf8(&vertical_word).unwrap().to_string();
+                        words.push(
+                            Word {
+                                start_position: Position {
+                                    x: j as u32,
+                                    y: i as u32
+                                },
+                                reading: word,
+                                direction: Direction::DOWN,
+                            }
+                        );
+                    }
+                }
+            }
+        }
+
+        words
+    }
+
+    // State -> DraftCrosswordPuzzle
+    pub async fn to_draft(&self) -> Result<DraftCrosswordPuzzle> {
+        // 単語の開始位置を特定
+        let words = self.find_words();
+        let mut number_grid = vec![vec![0u32; self.w]; self.h];
+        let mut clue_number = 1u32;
+
+        // セル番号を割り当て
+        for word in &words {
+            if number_grid[word.start_position.y as usize][word.start_position.x as usize] == 0 {
+                number_grid[word.start_position.y as usize][word.start_position.x as usize] = clue_number;
+                clue_number += 1;
+            }
+        }
+
+        // グリッドを作成
+        let mut grid = Vec::new();
+        for i in 0..self.h {
+            let mut row = Vec::new();
+            for j in 0..self.w {
+                let cell = if self.state[i][j] == 0 {
+                    Cell {
+                        letter: None,
+                        is_blocked: true,
+                        number: None,
+                    }
+                } else {
+                    let letter = std::str::from_utf8(&[self.state[i][j]]).unwrap().to_string();
+                    Cell {
+                        letter: Some(letter),
+                        is_blocked: false,
+                        number: if number_grid[i][j] > 0 { Some(number_grid[i][j]) } else { None },
+                    }
+                };
+                row.push(cell);
+            }
+            grid.push(row);
+        }
+
+        let mut draft_clues = Vec::new();
+        for word in words.iter() {
+            let number = number_grid[word.start_position.y as usize][word.start_position.x as usize];
+
+            let reading = word.reading.clone();
+            let word_index = self.shared_data.words.iter().position(|x| x.katakana == reading.clone());
+            let context_position = match word_index {
+                Some(index) => {
+                    let context = self.shared_data.words[index].positions[0].clone();
+                    (context.text_index, context.char_range)
+                },
+                None => (9999usize, 0..0),
+            };
+            let word_surface = match word_index {
+                Some(index) => self.shared_data.words[index].katakana.clone(),
+                None => "".to_string(),
+            };
+
+            let draft_clue = DraftClue {
+                number,
+                answer: word.reading.clone(),
+                surface: word_surface,
+                start_position: word.start_position.clone(),
+                length: word.reading.chars().count() as u32,
+                direction: word.direction.clone(),
+                context_position: context_position,
+            };
+            draft_clues.push(draft_clue);
+        }
+
+        let now = SystemTime::now();
+        let timestamp = now.duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+
+        let puzzle = DraftCrosswordPuzzle {
+            id: timestamp.to_string(),
+            title: timestamp.to_string(),
+            size: Size {
+                width: self.w as u32,
+                height: self.h as u32,
+            },
+            grid,
+            draft_clues: draft_clues,
+            language: "en".to_string(),
+        };
+
+        Ok(puzzle)
+    }
+}
+
+impl PartialEq for EnState {
+    fn eq(&self, other: &Self) -> bool {
+        self.evaluated_score == other.evaluated_score
+    }
+}
+
+impl Eq for EnState {}
+
+impl PartialOrd for EnState {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for EnState {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.evaluated_score.cmp(&other.evaluated_score)
+    }
 }

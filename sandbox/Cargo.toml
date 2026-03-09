@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+common_models = { path = "../common_models" }
 crossword_generator = { path = "../crossword_generator" }
 pdf-text-extractor = { path = "../pdf-text-extractor" }
 tokio = { version = "1", features = ["full"] }
