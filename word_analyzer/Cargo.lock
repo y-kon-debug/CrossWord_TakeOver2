@@ -247,6 +247,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "common_models"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "core-foundation"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2211,6 +2219,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "axum",
+ "common_models",
  "reqwest",
  "serde",
  "serde_json",

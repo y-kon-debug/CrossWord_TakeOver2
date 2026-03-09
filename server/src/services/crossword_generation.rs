@@ -6,7 +6,7 @@ use anyhow::{anyhow, Result};
 use crossword_generator::{beamsearch, generate_clue, katakana_to_int, int_to_katakana};
 use crossword_generator::{AdditionalHint, DraftClue, Clue, Clues, CrosswordPuzzle};
 
-use crate::model::analyzer::Token;
+use common_models::token::Token;
 use crate::models::progress::ProgressTracker;
 
 /// Fixed parameters for crossword generation (as specified in requirements)

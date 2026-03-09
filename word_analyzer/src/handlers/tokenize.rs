@@ -4,8 +4,9 @@ use axum::{
     response::Json,
 };
 use std::sync::Arc;
-use crate::models::{TextRequest, TokenResponse};
 use crate::services::MorphologicalWebAnalyzer;
+use common_models::word_analyzer::TextRequest;
+use common_models::token::RemoteTokens;
 
 #[derive(Debug)]
 pub struct AppError {
@@ -34,11 +35,11 @@ impl axum::response::IntoResponse for AppError {
 pub async fn tokenize_handler(
     State(analyzer): State<Arc<MorphologicalWebAnalyzer>>,
     Json(req): Json<TextRequest>,
-) -> Result<Json<TokenResponse>, AppError> {
+) -> Result<Json<RemoteTokens>, AppError> {
     if req.text.trim().is_empty() {
-        return Ok(Json(TokenResponse::new(vec![])));
+        return Ok(Json(RemoteTokens::new(vec![])));
     }
 
     let tokens = analyzer.extract_noun_tokens(&req.text).await?;
-    Ok(Json(TokenResponse::new(tokens)))
+    Ok(Json(RemoteTokens::new(tokens)))
 }

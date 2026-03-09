@@ -6,10 +6,10 @@ use axum::{
 };
 use crossword_generator::CrosswordPuzzle;
 use std::{collections::HashMap, sync::Arc};
+use common_models::token::{ContextPosition, RemoteTokens, Token};
 
 use crate::{
     error::error_to_response,
-    model::analyzer::{ContextPosition, RemoteTokens, Token},
     models::{
         request::{R2CrosswordRequest, R2ParsedRequest},
         response::SessionResponse,

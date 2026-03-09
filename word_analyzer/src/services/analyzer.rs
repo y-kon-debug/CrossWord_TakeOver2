@@ -2,7 +2,8 @@ use anyhow::Result;
 use std::collections::HashMap;
 use std::sync::Arc;
 use vibrato::{Dictionary, Tokenizer};
-use crate::models::{Token};
+
+use common_models::token::RemoteToken;
 
 #[derive(Debug)]
 #[allow(dead_code)]
@@ -125,14 +126,14 @@ impl MorphologicalWebAnalyzer {
         }
     }
 
-    pub async fn extract_noun_tokens(&self, text: &str) -> Result<Vec<Token>> {
+    pub async fn extract_noun_tokens(&self, text: &str) -> Result<Vec<RemoteToken>> {
         let tokenizer = Arc::clone(&self.tokenizer);
         let text = text.to_string();
 
         // 非同期ブロッキングタスクで実行
         tokio::task::spawn_blocking(move || {
             let mut worker = tokenizer.new_worker();
-            let mut word_tokens: HashMap<(String, String), Token> = HashMap::new();
+            let mut word_tokens: HashMap<(String, String), RemoteToken> = HashMap::new();
 
             for line in text.lines() {
                 let trimmed_line = line.trim();
@@ -171,7 +172,7 @@ impl MorphologicalWebAnalyzer {
                                 );
                             } else {
                                 // 新しい単語の場合、トークンを作成
-                                let new_token = Token::new(
+                                let new_token = RemoteToken::new(
                                     surface.to_string(),
                                     reading,
                                     char_range.start,
@@ -187,7 +188,7 @@ impl MorphologicalWebAnalyzer {
             }
 
             // HashMapからVecに変換して返す
-            let tokens: Vec<Token> = word_tokens
+            let tokens: Vec<RemoteToken> = word_tokens
                 .into_iter()
                 .map(|(_, token)| token)
                 .collect();

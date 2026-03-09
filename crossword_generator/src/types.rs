@@ -2,6 +2,8 @@ use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
 
+
+
 #[derive(Clone, Debug)]
 pub enum Direction {
     RIGHT,

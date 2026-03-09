@@ -5,6 +5,7 @@ edition = "2021"
 
 [dependencies]
 # Existing dependencies
+common_models = { path = "../common_models" }
 crossword_generator = { path = "../crossword_generator" }
 pdf-text-extractor = { path = "../pdf-text-extractor" }
 reqwest = { version = "0.13.1", features = ["json", "stream"] }

@@ -1,15 +1,16 @@
 use axum::{extract::State, response::Json};
 use std::sync::Arc;
-use crate::models::{TextRequest, TokenResponse};
+use common_models::word_analyzer::TextRequest;
+use common_models::token::RemoteTokens;
 use crate::services::EnglishPosClient;
 use super::tokenize::AppError;
 
 pub async fn tokenize_english_handler(
     State(client): State<Arc<EnglishPosClient>>,
     Json(req): Json<TextRequest>,
-) -> Result<Json<TokenResponse>, AppError> {
+) -> Result<Json<RemoteTokens>, AppError> {
     if req.text.trim().is_empty() {
-        return Ok(Json(TokenResponse::new(vec![])));
+        return Ok(Json(RemoteTokens::new(vec![])));
     }
 
     let tokens = client.extract_noun_tokens(&req.text).await
@@ -18,5 +19,5 @@ pub async fn tokenize_english_handler(
             vec![] // Graceful fallback
         });
 
-    Ok(Json(TokenResponse::new(tokens)))
+    Ok(Json(RemoteTokens::new(tokens)))
 }

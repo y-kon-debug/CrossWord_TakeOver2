@@ -3,7 +3,8 @@ use reqwest::Client;
 use std::env;
 use std::time::Duration;
 
-use crate::model::analyzer::{TextRequest, RemoteTokens};
+use common_models::word_analyzer::TextRequest;
+use common_models::token::RemoteTokens;
 
 /// Configuration for word_analyzer service
 const DEFAULT_WORD_ANALYZER_URL: &str = "http://localhost:3000";

@@ -8,7 +8,6 @@ use crate::handlers::r2_handler::{generate_upload_urls_handler, r2_health_check_
 use crate::handlers::sse::progress_stream;
 use crate::models::progress::ProgressSessions;
 
-mod model;
 mod models;
 mod handlers;
 mod services;

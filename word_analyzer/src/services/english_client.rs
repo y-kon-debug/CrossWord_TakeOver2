@@ -1,7 +1,7 @@
 use anyhow::Result;
 use reqwest::Client;
 use std::time::Duration;
-use crate::models::{Token, TokenResponse};
+use common_models::token::{RemoteToken, RemoteTokens};
 
 pub struct EnglishPosClient {
     client: Client,
@@ -16,7 +16,7 @@ impl EnglishPosClient {
         }
     }
 
-    pub async fn extract_noun_tokens(&self, text: &str) -> Result<Vec<Token>> {
+    pub async fn extract_noun_tokens(&self, text: &str) -> Result<Vec<RemoteToken>> {
         let response = self.client
             .post(&format!("{}/tokenize", self.base_url))
             .timeout(Duration::from_secs(10))
@@ -29,7 +29,7 @@ impl EnglishPosClient {
             return Err(anyhow::anyhow!("Service returned error: {}", response.status()));
         }
 
-        let token_response: TokenResponse = response.json().await
+        let token_response: RemoteTokens = response.json().await
             .map_err(|e| anyhow::anyhow!("JSON parse failed: {}", e))?;
 
         Ok(token_response.tokens)

@@ -4,6 +4,8 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+common_models = { path = "../common_models" }
+
 vibrato = "0.5"
 axum = "0.7"
 serde = { version = "1.0", features = ["derive"] }
