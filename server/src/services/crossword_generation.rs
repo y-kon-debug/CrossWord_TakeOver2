@@ -3,7 +3,7 @@ use std::ops::Range;
 
 use anyhow::{anyhow, Result};
 #[allow(unused_imports)] //int_to_katakanaだけデバッグ用に入れておくためにallow。
-use crossword_generator::{beamsearch, generate_clue, katakana_to_int, int_to_katakana};
+use crossword_generator::{beamsearch, generate_jp_clue, katakana_to_int, int_to_katakana};
 use crossword_generator::{AdditionalHint, DraftClue, Clue, Clues, CrosswordPuzzle};
 
 use common_models::token::Token;
@@ -126,7 +126,7 @@ async fn generate_clues_from_draft(
             let c_context_text = context_text.clone();
             
             async move {
-                let clue_text = match generate_clue(&draft_clue.answer, &draft_clue.surface, &c_context_text).await {
+                let clue_text = match generate_jp_clue(&draft_clue.answer, &draft_clue.surface, &c_context_text).await {
                     Ok(t) => {
                         if t.is_empty() {
                             "ヒント文の生成に失敗しました: ヒント文が空文字列でした".to_string()

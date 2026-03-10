@@ -13,7 +13,7 @@ mod en_state;
 use common_models::token::Token;
 pub use kana::{katakana_to_int, int_to_katakana};
 pub use types::{Cell, DraftClue, Clue, DraftCrosswordPuzzle, CrosswordPuzzle, Position, Size, DraftClues, Clues, AdditionalHint};
-pub use clue::generate_clue;
+pub use clue::{generate_jp_clue, generate_en_clue};
 
 pub use crate::types::Word;
 
