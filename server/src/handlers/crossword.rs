@@ -17,7 +17,7 @@ use crate::{
     },
     handlers::sse::cleanup_session,
     services::{
-        crossword_generation::generate_crossword,
+        crossword_generation::{generate_crossword, generate_en_crossword},
         text_extraction::extract_texts_parallel,
         word_analyzer_client::analyze_text,
         r2_downloader::create_r2_downloader,
@@ -159,7 +159,7 @@ async fn process_r2_crossword_request_internal(
     let mut analyzed_texts: Vec<RemoteTokens> = Vec::new();
     for text in &texts {
         // println!{"{}", text};
-        match analyze_text(&client, text.clone()).await {
+        match analyze_text(&client, text.clone(), &r2_request.lang).await {
             Ok(remote_tokens) => {
 
                 /* 周辺文章位置ズレデバッグ用 */
@@ -292,11 +292,20 @@ async fn process_r2_crossword_request_internal(
 
     // Step 7: Generate crossword puzzle
     println!("Generating crossword puzzle...");
-    let crossword_result = generate_crossword(
-        tokens,
-        texts,
-        progress
-    ).await?;
+    let crossword_result = if &r2_request.lang == "en" {
+        generate_en_crossword(
+            tokens,
+            texts,
+            progress,
+        ).await?
+    }
+    else {
+        generate_crossword(
+            tokens,
+            texts,
+            progress,
+        ).await?
+    };
 
     println!("R2-based crossword generation completed successfully");
 

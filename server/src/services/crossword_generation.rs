@@ -3,7 +3,7 @@ use std::ops::Range;
 
 use anyhow::{anyhow, Result};
 #[allow(unused_imports)] //int_to_katakanaだけデバッグ用に入れておくためにallow。
-use crossword_generator::{beamsearch, generate_jp_clue, katakana_to_int, int_to_katakana};
+use crossword_generator::{beamsearch, en_beamsearch, generate_jp_clue, generate_en_clue, katakana_to_int, int_to_katakana};
 use crossword_generator::{AdditionalHint, DraftClue, Clue, Clues, CrosswordPuzzle};
 
 use common_models::token::Token;
@@ -46,6 +46,57 @@ pub(crate) async fn generate_crossword(
             let clue_results = generate_clues_from_draft(
                 &draft_puzzle.draft_clues,
                 &context_texts,
+                &draft_puzzle.language,
+            ).await;
+
+            let mut across_clues: Vec<Clue> = Vec::new();
+            let mut down_clues: Vec<Clue> = Vec::new();
+            for clue in clue_results {
+                if clue.direction == "across" {
+                    across_clues.push(clue);
+                }
+                else {
+                    down_clues.push(clue);
+                }
+            }
+
+            CrosswordPuzzle::from_draft(
+                draft_puzzle,
+                Clues {
+                    across: across_clues,
+                    down: down_clues
+                }
+            )
+        },
+        Err(e) => {
+            return Err(anyhow!("Failed to generate crossword puzzle: {}", e));
+        }
+    };
+
+    Ok(crossword_board)
+}
+
+pub(crate) async fn generate_en_crossword(
+    tokens: Vec<Token>,
+    context_texts: Vec<String>,
+    progress: &ProgressTracker,
+) -> Result<CrosswordPuzzle> {
+    // Validate input - check if we have any tokens
+    if tokens.is_empty() {
+        println!{"No tokens available for crossword generation"}
+        return Err(anyhow!("No tokens available for crossword generation"));
+    }
+
+    progress.update("board_generation", "Generating crossword layout...");
+    let result = en_beamsearch(tokens, BEAM_WIDTH, BEAM_DEPTH);
+
+    progress.update("clue_generation", "Generating clues...");
+    let crossword_board = match result.to_draft().await {
+        Ok(draft_puzzle) => {
+            let clue_results = generate_clues_from_draft(
+                &draft_puzzle.draft_clues,
+                &context_texts,
+                &draft_puzzle.language,
             ).await;
 
             let mut across_clues: Vec<Clue> = Vec::new();
@@ -99,6 +150,7 @@ fn split_token(tokens: Vec<Token>) -> (Vec<Vec<u8>>, Vec<String>, Vec<f64>, Vec<
 async fn generate_clues_from_draft(
     draft_clues: &Vec<DraftClue>,
     context_texts: &Vec<String>,
+    lang: &str,
 ) -> Vec<Clue> {
     let clue_futures: Vec<_> = draft_clues.iter()
         .map(|draft_clue| {
@@ -126,10 +178,21 @@ async fn generate_clues_from_draft(
             let c_context_text = context_text.clone();
             
             async move {
-                let clue_text = match generate_jp_clue(&draft_clue.answer, &draft_clue.surface, &c_context_text).await {
+                let raw_clue_text = if lang == "en" {
+                    generate_en_clue(&draft_clue.answer, &c_context_text).await
+                }
+                else {
+                    generate_jp_clue(&draft_clue.answer, &draft_clue.surface, &c_context_text).await
+                };
+                let clue_text = match raw_clue_text {
                     Ok(t) => {
                         if t.is_empty() {
-                            "ヒント文の生成に失敗しました: ヒント文が空文字列でした".to_string()
+                            if lang == "en" {
+                                "Failed to generate a clue text: Generated clue text was a empty string.".to_string()
+                            }
+                            else {
+                                "ヒント文の生成に失敗しました: ヒント文が空文字列でした".to_string()
+                            }
                         }
                         else {
                             t
@@ -137,7 +200,12 @@ async fn generate_clues_from_draft(
                     },
                     Err(e) => {
                         eprintln!{"{}", e};
-                        format!{"ヒント文の生成に失敗しました: {}", e}
+                        if lang == "en" {
+                            format!{"Failed to generate a clue text: {}", e}
+                        }
+                        else {
+                            format!{"ヒント文の生成に失敗しました: {}", e}
+                        }
                     }
                 };
 

@@ -112,6 +112,7 @@ pub struct UploadUrlResponse {
 pub struct R2CrosswordRequest {
     pub urls: Vec<String>,
     pub r2_files: Vec<R2FileReference>,
+    pub lang: String,
 }
 
 /// Reference to a file stored in R2

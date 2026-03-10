@@ -14,11 +14,16 @@ const REQUEST_TIMEOUT_SECS: u64 = 30;
 pub(crate) async fn analyze_text(
     client: &Client,
     text: String,
+    lang: &str,
 ) -> Result<RemoteTokens> {
     let word_analyzer_url = env::var("WORD_ANALYZER_URL")
         .unwrap_or_else(|_| DEFAULT_WORD_ANALYZER_URL.to_string());
 
-    let endpoint = format!("{}/tokenize_japanese", word_analyzer_url);
+    let endpoint = format!{
+        "{}/tokenize_{}",
+        word_analyzer_url,
+        if lang == "en" { "english" } else { "japanese" },
+    };
     let request = TextRequest { text };
 
     match send_request(client, &endpoint, &request).await {
