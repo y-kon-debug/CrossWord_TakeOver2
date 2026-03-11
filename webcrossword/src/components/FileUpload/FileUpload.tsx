@@ -29,7 +29,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
   maxFileSize = 4 * 1024 * 1024 * 1024, // 4GB
   disabled = false,
   uploadStatuses = [],
-  onFileStatusChange,
+  // onFileStatusChange,
   showUploadProgress = false
 }) => {
   const [dragOver, setDragOver] = useState(false)
