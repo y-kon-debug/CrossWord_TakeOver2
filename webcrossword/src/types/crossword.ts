@@ -48,7 +48,7 @@ export interface CrosswordPuzzle {
     across: Clue[];
     down: Clue[];
   };
-  language: 'ja'; // 日本語固定
+  language: 'ja' | 'en'; // 日本語または英語
   author?: string;
   createdAt?: string;
 }

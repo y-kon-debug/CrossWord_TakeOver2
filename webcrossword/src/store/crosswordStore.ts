@@ -54,7 +54,7 @@ interface CrosswordStore {
   updateSettings: (settings: Partial<UserSettings>) => void;
 
   // 生成関連のアクション
-  generatePuzzle: (urls: string[], files: File[]) => Promise<string>;
+  generatePuzzle: (urls: string[], files: File[], lang?: string) => Promise<string>;
   setGenerationProgress: (progress: number, stage?: string) => void;
   setGenerationError: (error: string | null) => void;
   clearGenerationState: () => void;
@@ -195,10 +195,17 @@ export const useCrosswordStore = create<CrosswordStore>()(
             if (!cell.isBlocked) {
               if (!cell.userInput) {
                 isComplete = false
-              } else if (cell.letter && cell.userInput !== cell.letter) {
-                isComplete = false
-                mistakeCount++
-                incorrectCells.push({ x, y })
+              } else if (cell.letter) {
+                // 英語の場合は大文字小文字を区別しない比較
+                const isCorrect = puzzle.language === 'en'
+                  ? cell.userInput.toUpperCase() === cell.letter.toUpperCase()
+                  : cell.userInput === cell.letter
+
+                if (!isCorrect) {
+                  isComplete = false
+                  mistakeCount++
+                  incorrectCells.push({ x, y })
+                }
               }
             }
           })
@@ -284,7 +291,7 @@ export const useCrosswordStore = create<CrosswordStore>()(
       },
 
       // クロスワード生成
-      generatePuzzle: async (urls, files) => {
+      generatePuzzle: async (urls, files, lang = 'ja') => {
         const state = get()
 
         try {
@@ -300,6 +307,7 @@ export const useCrosswordStore = create<CrosswordStore>()(
           const puzzle = await generateCrossword(
             urls,
             files,
+            lang,
             (progress, stage) => {
               state.setGenerationProgress(progress, stage)
             }

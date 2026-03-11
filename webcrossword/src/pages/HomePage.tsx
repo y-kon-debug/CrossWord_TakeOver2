@@ -21,6 +21,7 @@ function HomePage() {
   const [urls, setUrls] = useState<string[]>([''])
   const [files, setFiles] = useState<File[]>([])
   const [formError, setFormError] = useState<string | null>(null)
+  const [language, setLanguage] = useState<'ja' | 'en'>('ja')
 
   // 生成完了時の処理
   useEffect(() => {
@@ -59,7 +60,7 @@ function HomePage() {
 
     try {
       const filteredUrls = urls.filter(url => url.trim())
-      await generatePuzzle(filteredUrls, files)
+      await generatePuzzle(filteredUrls, files, language)
     } catch (error) {
       console.error('生成エラー:', error)
       if (!(error instanceof APIError)) {
@@ -126,6 +127,35 @@ function HomePage() {
         {/* メインフォーム（生成中でない場合のみ） */}
         {!isGenerating && generationProgress !== 100 && (
           <form onSubmit={handleSubmit} className="generation-form">
+            {/* 言語選択 */}
+            <div className="language-selection">
+              <h3>言語選択</h3>
+              <div className="language-toggle">
+                <label className={language === 'ja' ? 'selected' : ''}>
+                  <input
+                    type="radio"
+                    name="language"
+                    value="ja"
+                    checked={language === 'ja'}
+                    onChange={(e) => setLanguage(e.target.value as 'ja' | 'en')}
+                    disabled={isGenerating}
+                  />
+                  日本語
+                </label>
+                <label className={language === 'en' ? 'selected' : ''}>
+                  <input
+                    type="radio"
+                    name="language"
+                    value="en"
+                    checked={language === 'en'}
+                    onChange={(e) => setLanguage(e.target.value as 'ja' | 'en')}
+                    disabled={isGenerating}
+                  />
+                  English
+                </label>
+              </div>
+            </div>
+
             {/* エラー表示 */}
             {(formError || generationError) && (
               <div className="error-message">

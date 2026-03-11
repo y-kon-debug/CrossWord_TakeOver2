@@ -27,6 +27,7 @@ export interface SessionResponse {
 export interface R2CrosswordRequest {
   urls: string[]
   r2_files: R2FileRef[]
+  lang: string
 }
 
 // APIエラー型
@@ -112,10 +113,11 @@ export const validateR2Input = (urls: string[], r2Files: R2FileRef[]): void => {
 }
 
 // R2リクエスト構築関数
-export const createR2Request = (urls: string[], r2Files: R2FileRef[]): R2CrosswordRequest => {
+export const createR2Request = (urls: string[], r2Files: R2FileRef[], lang: string = 'ja'): R2CrosswordRequest => {
   return {
     urls: urls.map(url => url.trim()),
-    r2_files: r2Files
+    r2_files: r2Files,
+    lang: lang
   }
 }
 
@@ -156,6 +158,7 @@ const sendR2Request = async (
 async function startR2CrosswordGeneration(
   urls: string[],
   files: File[],
+  lang: string = 'ja',
   onProgress?: ProgressCallback,
   cancellationToken?: CancellationToken
 ): Promise<SessionResponse> {
@@ -197,7 +200,7 @@ async function startR2CrosswordGeneration(
   }
 
   // Step 3: R2ファイル参照をバックエンドに送信
-  const r2Request = createR2Request(urls, r2Files)
+  const r2Request = createR2Request(urls, r2Files, lang)
 
   console.log('generateCrossword: API呼び出し開始')
   onProgress?.(28, 'サーバーで処理開始...')
@@ -310,12 +313,13 @@ async function trackProgressAndGetResult(
 export const generateCrossword = async (
   urls: string[],
   files: File[],
+  lang: string = 'ja',
   onProgress?: ProgressCallback,
   cancellationToken?: CancellationToken
 ): Promise<CrosswordPuzzle> => {
   try {
     // 1. R2アップロード → セッション開始API呼び出し
-    const sessionResponse = await startR2CrosswordGeneration(urls, files, onProgress, cancellationToken)
+    const sessionResponse = await startR2CrosswordGeneration(urls, files, lang, onProgress, cancellationToken)
 
     console.log('セッション開始完了:', sessionResponse.session_id)
     onProgress?.(30, 'サーバーで処理中...')

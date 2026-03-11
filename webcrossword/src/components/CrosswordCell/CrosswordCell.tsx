@@ -1,5 +1,6 @@
 import React, { useRef, useEffect } from 'react'
 import type { Cell } from '../../types/crossword'
+import { useCrosswordStore } from '../../store/crosswordStore'
 import './CrosswordCell.css'
 
 interface CrosswordCellProps {
@@ -31,6 +32,11 @@ const isJapaneseKana = (str: string): boolean => {
   return /^([ア-ヶー]|[ぁ-ゖ])+$/.test(str)
 }
 
+// 英語アルファベットかどうかチェック
+const isEnglishLetter = (str: string): boolean => {
+  return /^[A-Za-z]$/.test(str)
+}
+
 export const CrosswordCell: React.FC<CrosswordCellProps> = ({
   cell,
   x,
@@ -47,6 +53,10 @@ export const CrosswordCell: React.FC<CrosswordCellProps> = ({
   const [isComposing, setIsComposing] = React.useState(false)
   const [composingText, setComposingText] = React.useState('')
 
+  // パズルの言語情報を取得
+  const { puzzle } = useCrosswordStore()
+  const language = puzzle?.language || 'ja'
+
   // 選択されたセルにフォーカス
   useEffect(() => {
     if (isSelected && inputRef.current && !cell.isBlocked) {
@@ -62,11 +72,20 @@ export const CrosswordCell: React.FC<CrosswordCellProps> = ({
 
   // IME入力開始
   const handleCompositionStart = () => {
+    // 英語の場合はIME処理を無効化
+    if (language === 'en') {
+      return
+    }
     setIsComposing(true)
   }
 
   // IME入力確定
   const handleCompositionEnd = (e: React.CompositionEvent<HTMLInputElement>) => {
+    // 英語の場合はIME処理を無効化
+    if (language === 'en') {
+      return
+    }
+
     setIsComposing(false)
     const text = e.data
 
@@ -90,6 +109,20 @@ export const CrosswordCell: React.FC<CrosswordCellProps> = ({
     console.log(`handleChange: ${e.target.value}`)
     const newValue = e.target.value;
 
+    // 英語の場合のシンプルな処理
+    if (language === 'en') {
+      // 最後の文字を取得（新しく入力された文字）
+      const lastChar = newValue.slice(-1).toUpperCase()
+      if (isEnglishLetter(lastChar)) {
+        onInput(x, y, lastChar)
+        setComposingText('')
+      } else {
+        setComposingText('')
+      }
+      return
+    }
+
+    // 日本語の場合のIME処理
     if (isComposing) {
       // 入力中の文章の1文字目が日本語のかな/カナであれば
       // 即座にマスを埋めて次のマスに移動する
@@ -110,8 +143,8 @@ export const CrosswordCell: React.FC<CrosswordCellProps> = ({
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    // IME入力中は処理しない
-    if (isComposing) {
+    // 日本語の場合：IME入力中は処理しない
+    if (language === 'ja' && isComposing) {
       return
     }
 
@@ -120,6 +153,15 @@ export const CrosswordCell: React.FC<CrosswordCellProps> = ({
       e.preventDefault()
       onDelete(x, y)
       return
+    }
+
+    // 英語の場合：直接キー入力を処理
+    if (language === 'en') {
+      if (isEnglishLetter(e.key)) {
+        e.preventDefault()
+        onInput(x, y, e.key.toUpperCase())
+        return
+      }
     }
 
     // 矢印キーやその他の制御キーを親に伝える
@@ -159,19 +201,18 @@ export const CrosswordCell: React.FC<CrosswordCellProps> = ({
         ref={inputRef}
         type="text"
         className="cell-input"
-        value={composingText}
+        value={language === 'ja' ? composingText : ''}
         maxLength={1}
         onKeyDown={handleKeyDown}
         onChange={handleChange}
-        onCompositionStart={handleCompositionStart}  
-        // onCompositionUpdate={handleCompositionUpdate}
-        onCompositionEnd={handleCompositionEnd}
+        onCompositionStart={language === 'ja' ? handleCompositionStart : undefined}
+        onCompositionEnd={language === 'ja' ? handleCompositionEnd : undefined}
         readOnly={cell.isBlocked}
         aria-label={`セル ${x}, ${y}`}
       />
 
       <span className="cell-letter">
-        {isComposing ? composingText : cell.userInput || ''}
+        {(language === 'ja' && isComposing) ? composingText : cell.userInput || ''}
       </span>
     </div>
   )
