@@ -192,14 +192,30 @@ fn extract_text_from_element(element: &scraper::ElementRef) -> String {
 /// Check if an element should be skipped based on its ancestors or attributes.
 fn should_skip_element(element: &scraper::ElementRef) -> bool {
     // Check if the element itself or any of its ancestors should be excluded
-    let exclude_tags = ["script", "style", "nav", "header", "footer", "aside"];
+    let exclude_tags = ["script", "style", "nav", "header", "footer", "aside", "noscript",
+                       "iframe", "object", "embed", "applet", "canvas", "svg"];
     let exclude_classes = ["navigation", "nav", "menu", "sidebar", "advertisement", "ads",
-                          "social-share", "comments", "comment", "metadata", "meta"];
+                          "social-share", "comments", "comment", "metadata", "meta",
+                          "css", "javascript", "js", "style-block", "inline-style"];
 
     // Check current element
     let tag_name = element.value().name();
     if exclude_tags.contains(&tag_name) {
         return true;
+    }
+
+    // Check for inline styles (skip elements with style attributes)
+    if element.value().attr("style").is_some() {
+        return true;
+    }
+
+    // Check for JavaScript event handlers
+    let js_attributes = ["onclick", "onload", "onmouseover", "onmouseout", "onfocus",
+                        "onblur", "onchange", "onsubmit", "onkeyup", "onkeydown"];
+    for attr in &js_attributes {
+        if element.value().attr(attr).is_some() {
+            return true;
+        }
     }
 
     // Check classes
@@ -211,9 +227,26 @@ fn should_skip_element(element: &scraper::ElementRef) -> bool {
         }
     }
 
+    // Check for CSS-related IDs
+    if let Some(id_attr) = element.value().attr("id") {
+        let css_related_ids = ["style", "css", "javascript", "js"];
+        for css_id in &css_related_ids {
+            if id_attr.contains(css_id) {
+                return true;
+            }
+        }
+    }
+
     // Check aria-hidden
     if let Some(aria_hidden) = element.value().attr("aria-hidden") {
         if aria_hidden == "true" {
+            return true;
+        }
+    }
+
+    // Skip elements with display: none (if somehow they made it through)
+    if let Some(style) = element.value().attr("style") {
+        if style.contains("display:none") || style.contains("display: none") {
             return true;
         }
     }
