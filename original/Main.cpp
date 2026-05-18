@@ -1,293 +1,478 @@
-#include <Siv3D.hpp> // Siv3D v0.6.13
+// g++ -std=gnu++17 main.cpp && ./a.out
+
 #include <strings.h>
 #include <algorithm>
 #include <cassert>
 #include <fstream>
 #include <iostream>
 #include <queue>
-#include <string>
 #include <random>
-#include <cmath>
 #include <string>
 #include <vector>
-#include <chrono>
-#include "generator.h"
+#include "def.cpp"
 
-using namespace std;
+using Score_t = int64_t;
+using Dir = bool;
+const char CHAR_BEGIN = 1;  // ア == CHAR_BEGIN == 1
+const char CHAR_NUM = 81;   // カタカナの数
+const char CHAR_END = CHAR_BEGIN + CHAR_NUM;
 
-bool is_generate = true;
-
-string genre = "経済"; // ジャンル
-string file_name; // 開くファイル名
-std::vector<std::string> words;  // 使用する単語
-
-string category_s_utf8;
-// 以下、クロスワードパズルのゲーム
-
-const size_t width = 1440; // 画面の横サイズ
-const size_t height = 780; // 画面の縦サイズ
-int32 scene = 1; // シーン管理
-TextEditState input_word; // 単語を入力するテキストボックス
-size_t category1 = -1; // ジャンル選択画面で選ぶ時のラジオボタンの変数
-size_t category2 = -1; // ジャンル選択画面で選ぶ時のラジオボタンの変数
-size_t category3 = -1; // ジャンル選択画面で選ぶ時のラジオボタンの変数
-int32 now_x = 0, now_y = 0; // カーソルを合わせている(x, y)座標
-Grid<int32> grid_h_hint; // 縦のヒントのマスを入れる場所
-Grid<int32> grid_w_hint; // 横のヒントのマスを入れる場所
-HashTable<int32, String> h_hint_sentence = {}; // 縦のヒントを格納するハッシュテーブル
-HashTable<int32, String> w_hint_sentence = {}; // 横のヒントを格納するハッシュテーブル
-HashTable<int32, String> h_header_sentence = {}; // 縦の本文を格納するハッシュテーブル
-HashTable<int32, String> w_header_sentence = {}; // 横の本文を格納するハッシュテーブル
-HashTable<int32, String> h_sentence_sentence = {}; // 縦の本文を格納するハッシュテーブル
-HashTable<int32, String> w_sentence_sentence = {}; // 横の本文を格納するハッシュテーブル
-HashTable<String, String> hint_sentence = {}; // ヒント文
-HashTable<String, String> header_sentence = {}; // 見出し文
-HashTable<String, String> sentence_sentence = {}; // 本文
-Grid<char32_t> grid_input_word; // 盤面の状態を保持する配列
-bool is_error = false; // 入力形式にエラーがあるかどうか
-bool is_initialize_start = false; // generate ボタンを押したかどうか（タイマーの初期値がおかしくなるため使用）
-bool is_show_article = false; // 記事の詳細を表示するかどうかの判定
-bool is_draw_log = false; // ログに答えを埋め込んだかどうかの変数
-bool is_first_article_push = false; // 「新聞記事を読む」ボタンを初めて押したかどうか
-int32 article_h_ind = -1; // 表示する縦の記事の index
-int32 article_w_ind = -1; // 表示する横の記事の index
-DateTime start_time;
-DateTime end_time;
-DateTime now_time;
-DateTime play_time;
-DateTime article_time; // 新聞記事を読み始めた時間
-int32 sum_article_time = 0; // 合計の新聞記事を読んだ時間
-int32 dir_parity = -1; // hover のために使う向きを管理するもの（0 := 下, 1 := 右）
-int32 cell_click_x = -1; // 存在するマスを押した時の x マス座標
-int32 cell_click_y = -1; // 存在するマスを押した時の y マス座標
-Array<bool> seen_article_h(100, false); // 縦の単語の新聞記事を開いたかどうか
-Array<bool> seen_article_w(100, false); // 横の単語の新聞記事を開いたかどうか
-Array<String> one_word; // 新聞記事を読む & 正解
-Array<String> two_word; // 新聞記事を読まない & 正解
-Array<String> three_word; // 新聞記事を読む & 不正解
-Array<String> four_word; // 新聞記事を読まない & 不正解
-
-// キーボードのログ
-TextWriter writer{ U"/Users/imlab/Documents/ryusuke920/クロスワードパズル/examples/empty/App/log/sample.txt", OpenMode::Append };
-
-// スタート画面
-void title() {
-    if (SimpleGUI::Button(U"始める", Vec2{ width / 2, height / 2 })) {
-        scene = 2;
-    }
+// 疑似乱数ではない乱数
+int64_t rand_int(int64_t l, int64_t r) {  // [l, r]
+  static std::random_device rd;
+  static std::mt19937 gen(rd());
+  return std::uniform_int_distribution<int64_t>(l, r)(gen);
 }
 
-// ジャンルに基づいたテキストファイルを読み込む
-void read_genre_file(string category_genre) {
-    file_name = "genre/" + category_genre + ".txt";
-
-    // ファイルの読み込み
-    std::ifstream fin(file_name);
-    int n = 0;                            // 使用する単語数
-    std::vector<std::string> s1, s2, s3, s4, s5;  // 漢字, カタカナ, 年ごとの出現頻度数, 見出し, 文章
-    hint_sentence.clear(); // ヒントの[単語, 文章]のハッシュテーブルを初期化する
-    while (true) {
-        std::string c1 = "", c2 = "", c3 = "", c4 = "", c5 = "";
-        fin >> c1 >> c2 >> c3 >> c4 >> c5;
-        if (c1 == "" || c2 == "" || c3 == "" || c4 == "" || c5 == "") break;
-        s1.push_back(c1);
-        s2.push_back(c2);
-        s3.push_back(c3);
-        s4.push_back(c4);
-        s5.push_back(c5);
-        String c2_utf32 = Unicode::FromUTF8(c2);
-        String c3_utf32 = Unicode::FromUTF8(c3);
-        String c4_utf32 = Unicode::FromUTF8(c4);
-        String c5_utf32 = Unicode::FromUTF8(c5);
-        hint_sentence[c2_utf32] = c3_utf32;
-        header_sentence[c2_utf32] = c4_utf32;
-        sentence_sentence[c2_utf32] = c5_utf32;
-        n++;
-    }
-    // 単語をカタカナ -> int にキャストして使えるようにする
-    words.clear();
-    for (int i = 0; i < n; i++) {
-        std::vector<int> int_s2 = katakana_to_int(s2[i]);
-        std::string s;
-        for (auto i : int_s2) s += char(i);
-        words.push_back(s);
-    }
+// len \in [len_l, len_r)
+// c \in [char_l, char_r)
+std::string rand_string(int len_l, int len_r, char char_l, char char_r) {
+  std::string ret;
+  int len = rand_int(len_l, len_r - 1);
+  for (int i = 0; i < len; i++) {
+    ret += (char)(rand_int(char_l, char_r - 1));
+  }
+  return ret;
 }
 
-
-// ジャンル選択画面
-void choice_genre(Font fontJP) {
-    // スタート画面へ戻る
-    if (SimpleGUI::Button(U"戻る", Vec2{ 40, 40 })) {
-        scene = 1;
-    }
-    
-//    Print << U"カテゴリ：" << category1 << U" " << category2 << U" " << category3;
-    
-    fontJP( U"好きなカテゴリを選んでください" ).draw(width / 2 - 150, 60, ColorF{ 1.0 });
-    
-    if (SimpleGUI::RadioButtons( category1, { U"函館", U"札幌" }, Vec2{ 370, 150 })) {
-        category2 = -1;
-        category3 = -1;
-    };
-    if (SimpleGUI::RadioButtons( category2, { U"社会", U"総合", U"経済", U"本" }, Vec2{ 670, 150 })) {
-        category3 = -1;
-        category1 = -1;
-    };
-    if (SimpleGUI::RadioButtons( category3, { U"2011", U"2012", U"2013", U"2014", U"2015", U"2016", U"2017", U"2018", U"2019", U"2020" }, Vec2{ 970, 150 })) {
-        category1 = -1;
-        category2 = -1;
-    };
-    
-    if (SimpleGUI::Button(U"クロスワードパズルへ", Vec2{ 600, 600 })) {
-        scene = 3;
-        // ジャンル別のテキストファイルを読み込みクロスワードパズルを自動生成できる準備をする
-        if (category1 == 0) category_s_utf8 = "函館";
-        if (category1 == 1) category_s_utf8 = "札幌";
-        if (category2 == 0) category_s_utf8 = "社会";
-        if (category2 == 1) category_s_utf8 = "総合";
-        if (category2 == 2) category_s_utf8 = "経済";
-        if (category2 == 3) category_s_utf8 = "本";
-        if (category3 == 0) category_s_utf8 = "2011";
-        if (category3 == 1) category_s_utf8 = "2012";
-        if (category3 == 2) category_s_utf8 = "2013";
-        if (category3 == 3) category_s_utf8 = "2014";
-        if (category3 == 4) category_s_utf8 = "2015";
-        if (category3 == 5) category_s_utf8 = "2016";
-        if (category3 == 6) category_s_utf8 = "2017";
-        if (category3 == 7) category_s_utf8 = "2018";
-        if (category3 == 8) category_s_utf8 = "2019";
-        if (category3 == 9) category_s_utf8 = "2020";
-        
-        String S_category_s_utf8 = Unicode::FromUTF8(category_s_utf8);
-        writer.writeln( U"選択したジャンル: " + S_category_s_utf8 );
-        
-        read_genre_file(category_s_utf8);
-    }
+// x \in [l, r)
+template <class X, class L, class R> bool is_range(X x, L l, R r) {
+  return l <= x && x < r;
 }
 
+template <class X, class XL, class XR, class Y, class YL, class YR>
+bool is_range(X x, Y y, XL xl, YL yl, XR xr, YR yr) {
+  return xl <= x && x < xr && yl <= y && y < yr;
+}
 
-void Main() {
+class State {
+ private:
+  // H, W: 高さ, 幅
+  // state: 盤面の状況
+  // right[x][y]: state[x][y]の単語が右向きか
+  // down[x][y]: state[x][y]の単語が下向きか
 
-    // 画面サイズの変更
-    Window::Resize(width, height);
-    
-    Window::SetTitle( U"新聞記事の特徴語を用いたクロスワードパズル" );
-    
-    if (not writer) {
-        throw Error{ U"Failed to open *.txt" };
+  size_t H = 0, W = 0;
+  std::vector<std::string> state;
+  std::vector<std::vector<bool>> right, down;
+  static const Dir RIGHT = false, DOWN = true;
+
+  // word_num: 単語数
+  // words: 単語リスト
+  // is_used_words: 単語を使ったか
+  size_t word_num;
+  std::vector<std::string> words;
+  std::vector<bool> is_used_words;
+
+  // 評価値
+  Score_t evaluated_score = 0;
+
+ public:
+  struct Action {
+    static const int overlap_weight = 1000;
+    static const int expand_state_weight = -50;
+    static const int char_weight = 3;
+
+    Score_t eval;
+    int x, y;
+    Dir dir;
+    size_t word_index;
+    int overlap_count;
+
+    bool operator<(Action& b) { return eval < b.eval; }
+  };
+
+ private:
+  // state[xi][yi], state[xj][yj] が out_of_range にならないように盤面を広げる
+  // xi <= xj, yi <= yj
+  // xi < 0 なら xi = 0 となるように上を広げる
+  // yi も同様
+  void expand_state(int xi, int yi, int xj, int yj) {
+    int dx = std::max(0, -xi);
+    int dy = std::max(0, -yi);
+    int nH = std::max<size_t>(H + dx, xj + 1 + dx);
+    int nW = std::max<size_t>(W + dy, yj + 1 + dy);
+
+    if (H == nH && W == nW) return;
+
+    std::vector<std::string> nstate = std::vector(nH, std::string(nW, '\0'));
+    std::vector<std::vector<bool>> nright, ndown;
+    nright = std::vector(nH, std::vector<bool>(nW));
+    ndown = std::vector(nH, std::vector<bool>(nW));
+    for (size_t i = 0; i < H; i++) {
+      for (size_t j = 0; j < W; j++) {
+        nstate[i + dx][j + dy] = state[i][j];
+        nright[i + dx][j + dy] = right[i][j];
+        ndown[i + dx][j + dy] = down[i][j];
+      }
     }
-    
-    writer.writeln( U"---------------------------------------------------------" );
-    
-    // フォント一覧
-    const Font fontJP{ 20, Typeface::CJK_Regular_JP };
-    const Font font_input{ 50, Typeface::CJK_Regular_JP };
-    const Font font_alert{ 30, Typeface::Medium };
-    const Font fontEmoji{ 30, Typeface::ColorEmoji };
-    const Font font_hint_1{ 15, Typeface::Bold };
-    const Font font_hint_2{ 25, Typeface::Bold };
-    const Font font_hint_3{ 35, Typeface::Bold };
-    const Font font_hint_4{ 45, Typeface::Bold };
-    const Font font_hint_5{ 55, Typeface::Bold };
-    const Font font_hint_6{ 65, Typeface::Bold };
-    const Font font_hint_7{ 75, Typeface::Bold };
-    const Font header_font{ 19, Typeface::Regular };
-    const Font sentence_font{ 13, Typeface::Light };
-    font_alert.addFallback(fontEmoji);
 
-    genre = "2020";
-    file_name = "genre/" + genre + ".txt";
+    swap(state, nstate);
+    swap(right, nright);
+    swap(down, ndown);
+    H = nH;
+    W = nW;
+  }
 
-    // ファイルの読み込み
-    std::ifstream fin(file_name);
-    int n = 0;                            // 使用する単語数
-    std::vector<std::string> s1, s2, s3, s4, s5;  // 漢字, カタカナ, 年ごとの出現頻度数, 見出し, 本文
-    hint_sentence.clear(); // ヒントの[単語, 文章]のハッシュテーブルを初期化する
-    while (true) {
-      std::string c1 = "", c2 = "", c3 = "", c4 = "", c5 = "";
-      fin >> c1 >> c2 >> c3 >> c4 >> c5;
-      if (c1 == "" || c2 == "" || c3 == "" || c4 == "" || c5 == "") break;
-      s1.push_back(c1);
-      s2.push_back(c2);
-      s3.push_back(c3);
-      s4.push_back(c4);
-      s5.push_back(c5);
-      String c2_utf32 = Unicode::FromUTF8(c2);
-      String c3_utf32 = Unicode::FromUTF8(c3);
-      String c4_utf32 = Unicode::FromUTF8(c4);
-      String c5_utf32 = Unicode::FromUTF8(c5);
-      hint_sentence[c2_utf32] = c3_utf32;
-      header_sentence[c2_utf32] = c4_utf32;
-      sentence_sentence[c2_utf32] = c5_utf32;
-      n++;
+  void put_word(const size_t word_index, int x, int y, Dir dir) {
+    is_used_words[word_index] = true;
+    const std::string& word = words[word_index];
+    int word_len = word.size();
+
+    int dx = 0, dy = 0;
+    if (dir == DOWN) dx = 1;
+    if (dir == RIGHT) dy = 1;
+
+    expand_state(x, y, x + (word_len + 1) * dx, y + (word_len + 1) * dy);
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+
+    assert(state[x][y] == '\0');
+    down[x][y] = true;
+    right[x][y] = true;
+
+    int end_x = x + (word_len + 1) * dx;
+    int end_y = y + (word_len + 1) * dy;
+    assert(state[end_x][end_y] == '\0');
+    down[end_x][end_y] = true;
+    right[end_x][end_y] = true;
+
+    for (int i = 0; i < word_len; i++) {
+      int nx = x + (1 + i) * dx;
+      int ny = y + (1 + i) * dy;
+      assert(state[nx][ny] == '\0' || word[i] == state[nx][ny]);
+      state[nx][ny] = word[i];
+      if (dir == DOWN) {
+        down[nx][ny] = true;
+      }
+      if (dir == RIGHT) {
+        right[nx][ny] = true;
+      }
     }
 
-    // 単語をカタカナ -> int にキャストして使えるようにする
+    evaluate();
+  }
 
-    for (int i = 0; i < n; i++) {
-      std::vector<int> int_s2 = katakana_to_int(s2[i]);
-      std::string s;
-      for (auto i : int_s2) s += char(i);
-      words.push_back(s);
+  void put_word(const Action& act) {
+    put_word(act.word_index, act.x, act.y, act.dir);
+  }
+
+  // 単語数1の初期盤面を作成
+  void init_state(int init_word_index) {
+    size_t idx = init_word_index;
+    if (idx == -1) idx = rand_int(0, word_num - 1);
+
+    size_t word_len = words[idx].size();
+    is_used_words[idx] = true;
+    expand_state(0, 0, 0, word_len + 1);
+
+    put_word(idx, 0, 0, RIGHT);
+  }
+
+  // error -> true
+  bool detecting_overlap_error(char c, size_t x, size_t y, Dir dir) {
+    if (CHAR_BEGIN <= state[x][y] && c != state[x][y]) return true;
+
+    // state[x][y] == 0 or c == state[x][y]
+    if (dir == RIGHT) {
+      if (right[x][y] == true) return true;
+      if (down[x][y] == true) return false;
+
+      if (is_range(x - 1, y, 0, 0, H, W) && right[x - 1][y] == true)
+        return true;
+      if (is_range(x + 1, y, 0, 0, H, W) && right[x + 1][y] == true)
+        return true;
     }
-    
-    State state(words);
 
-    while (System::Update()) {
-        
-        ClearPrint();
-        
-        if (scene == 1) {
-            title();
-        }
-        
-        if (scene == 2) {
-            choice_genre(fontJP);
-        }
+    if (dir == DOWN) {
+      if (down[x][y] == true) return true;
+      if (right[x][y] == true) return false;
 
-        if (scene == 3) {
-            // ジャンル選択画面へ戻る
-            if (SimpleGUI::Button( U"戻る", Vec2{ 40, 55 })) {
-                scene = 2;
-            }
-            // ヒント画面へ遷移する
-            
-            // ボタンが押された時の処理
-            if (SimpleGUI::Button( U"⚠️generate", Vec2{ width - 365, height - 75 })) {
-                is_generate = false;
-                is_initialize_start = true;
-                // 貪欲法による自動生成
-                while (true) {
-                    // state.print_use_word();
-                    if (is_generate) break;
-                    state = State(words);
-                    state.greedy();
-                    state.print_katakana();
-                }
-                start_time = DateTime::Now(); // ゲーム開始時刻を記録
-                // 配列の中身を、全て false （新聞記事の未読）に設定
-                seen_article_h.assign(100, false);
-                seen_article_w.assign(100, false);
-            }
-            
-            if (SimpleGUI::Button( U"提出する", Vec2{ width - 185, height - 75 })) {
-                end_time = DateTime::Now(); // ゲーム提出時の時刻
-                writer.writeln( U"プレイ時間: " + Format(end_time - start_time) );
-                writer.writeln( U"新聞記事を読んだ時間: " + Format(sum_article_time) + U"s" );
-                scene = 5;
-            }
-            
-            state.draw_grid(font_hint_1, font_hint_2, font_hint_3, font_hint_4, font_hint_5, font_hint_6, font_hint_7);
-        }
-        
-        if (scene == 4) {
-            state.draw_hint(font_hint_1, font_hint_2, font_hint_3, font_hint_4, font_hint_5, font_hint_6, font_hint_7);
-        }
-        
-        if (scene == 5) {
-            state.draw_result(font_hint_1, font_hint_2, font_hint_3, font_hint_4, font_hint_5, font_hint_6, font_hint_7);
-        }
-        
+      if (is_range(x, y - 1, 0, 0, H, W) && down[x][y - 1] == true) return true;
+      if (is_range(x, y + 1, 0, 0, H, W) && down[x][y + 1] == true) return true;
     }
+    return false;
+  }
+
+  // "\0{word}\0" を埋め込むことを考える
+  // 最初に '\0' があるため、+1してる場所がある
+  uint8_t get_overlap_count(const std::string& word, int x, int y, Dir dir) {
+    size_t len = word.size();
+    uint8_t overlap_count = 0;
+
+    int dx = 0, dy = 0;
+    if (dir == DOWN) dx = 1;
+    if (dir == RIGHT) dy = 1;
+
+    if (is_range(x, y, 0, 0, H, W) && state[x][y] != '\0') return 0;
+
+    for (int i = 0; i < len; i++) {
+      int nx = x + (i + 1) * dx;
+      int ny = y + (i + 1) * dy;
+      if (is_range(nx, ny, 0, 0, H, W) == false) continue;
+      if (detecting_overlap_error(word[i], nx, ny, dir)) return 0;
+      if (word[i] == state[nx][ny]) overlap_count++;
+    }
+
+    int end_x = x + (len + 1) * dx;
+    int end_y = y + (len + 1) * dy;
+    if (is_range(end_x, end_y, 0, 0, H, W) && state[end_x][end_y] != '\0')
+      return 0;
+
+    return overlap_count;
+  }
+
+  int count_expand_tile(const Action& a) {
+    int word_len = words[a.word_index].size();
+    int dx = a.dir == DOWN;
+    int dy = a.dir == RIGHT;
+
+    int xi = a.x, yi = a.y;
+    int xj = xi + word_len + 2;
+    int yj = yj + word_len + 2;
+    int dH = std::max(0, -xi) + std::max(0, xj - int(H));
+    int dW = std::max(0, -yi) + std::max(0, yj - int(W));
+    return dH * W + H * dW + dH * dW;
+  }
+
+  Score_t evaluate_action(const Action& a) {
+    Score_t ret = 0;
+    int oc = a.overlap_count;
+    int oc2 = oc * oc;
+    ret += a.overlap_weight * oc2;
+    // ret += a.char_weight * words[a.word_index].size();
+    ret += a.expand_state_weight * count_expand_tile(a);
+    return ret;
+  }
+
+  Action make_action(int x, int y, Dir dir, size_t word_index) {
+    Action ret = {0, x, y, dir, word_index};
+    ret.overlap_count = get_overlap_count(words[word_index], x, y, dir);
+    ret.eval = evaluate_action(ret);
+    return ret;
+  }
+
+  // O(HW \sum{words[i].size()}) になりそう
+  std::vector<Action> get_actions() {
+    std::vector<Action> ret;
+    for (size_t i = 0; i < word_num; i++) {
+      if (is_used_words[i]) continue;
+      int word_len = words[i].size();
+
+      for (int x = -word_len - 5; x < (int)H; x++) {
+        for (int y = -word_len - 5; y < (int)W; y++) {
+          Action right_action = make_action(x, y, RIGHT, i);
+          if (right_action.overlap_count > 0) ret.push_back(right_action);
+          Action down_action = make_action(x, y, DOWN, i);
+          if (down_action.overlap_count > 0) ret.push_back(down_action);
+        }
+      }
+    }
+    return ret;
+  }
+
+  void greedy_action(std::vector<Action>& actions) {
+    static const int INF = 1 << 30;
+    Action best = {-INF, 0, 0, 0, 0, 0};
+    for (Action& act : actions) {
+      if (best < act) best = act;
+    }
+    if (best.overlap_count > 0) {
+      put_word(best);
+    }
+  }
+
+  Score_t evaluate() {
+    Score_t eval = 0;
+
+    static const int overlap_weight = 1000;
+    static const int expand_state_weight = -50;
+    static const int char_weight = 3;
+    int cnt1 = 0, cnt2 = 0;
+    for (int i = 0; i < H; i++) {
+      for (int j = 0; j < W; j++) {
+        int tmp = right[i][j] + down[i][j];
+        if (tmp == 2) cnt2++;
+        if (tmp == 1) cnt1++;
+      }
+    }
+    eval += cnt2 * overlap_weight;
+    eval += cnt1 * char_weight;
+    eval += H * W * expand_state_weight;
+    eval *= 1000;
+
+    std::vector<Score_t> best(word_num);
+    for (Action& act : get_actions()) {
+      best[act.word_index] = std::max(best[act.word_index], act.eval);
+    }
+    for (Score_t& x : best) eval += x;
+    evaluated_score = eval;
+    return eval;
+  }
+
+ public:
+  State(const std::vector<std::string>& _words, int init_word_index = -1)
+      : word_num(_words.size()), words(_words), is_used_words(word_num) {
+    init_state(init_word_index);
+  }
+
+  // int による出力
+  void print(std::ostream& os = std::cout) {
+    os << "H: " << H << "\n";
+    os << "W: " << W << "\n";
+    for (size_t i = 0; i < H; i++) {
+      for (size_t j = 0; j < W; j++) {
+        if (state[i][j] == 0)
+          os << " ";
+        else
+          os << (int)state[i][j];
+        os << "\t\n"[j + 1 == W];
+      }
+    }
+  }
+
+  // カタカナによる出力
+  void print_katakana(std::ostream& os = std::cout) {
+    os << "H: " << H << "\n";
+    os << "W: " << W << "\n";
+    for (size_t i = 0; i < H; i++) {
+      for (size_t j = 0; j < W; j++) {
+        if (state[i][j] == 0)
+          os << "　";
+        else
+          os << int_to_katakana({state[i][j]});
+        os << " \n"[j + 1 == W];
+      }
+    }
+  }
+  // 使用した単語の出力
+  void print_use_word(std::ostream& os = std::cout) {
+    std::cout << "単語数：" << word_num << std::endl;
+    for (int i = 0; i < word_num; i++) {
+      for (auto word : words[i]) std::cout << int_to_katakana({word});
+      std::cout << "\n";
+    }
+  }
+
+  // O(HW \sum{words[i].size()}) になりそう
+  void greedy_action() {
+    Action best = {-(1 << 30), 0, 0, 0, 0, 0};
+    std::vector<Action> actions = get_actions();
+    for (Action& act : actions) {
+      if (best < act) best = act;
+    }
+    if (best.overlap_count > 0) {
+      put_word(best);
+    }
+  }
+
+  void greedy(int loop_num = -1) {
+    if (loop_num == -1) loop_num = word_num - 1;
+
+    for (int i = 0; i < loop_num; i++) {
+      std::vector<Action> actions = get_actions();
+      greedy_action(actions);
+    }
+  }
+
+  std::vector<State> best_x_State(int x = 5) {
+    std::vector<State::Action> Actions = get_actions();
+    sort(Actions.rbegin(), Actions.rend());
+
+    std::vector<State> ret;
+    for (int i = 0; i < std::min<int>(Actions.size(), x); i++) {
+      State tmp(*this);
+      tmp.put_word(Actions[i]);
+      ret.push_back(tmp);
+    }
+    return ret;
+  }
+
+  bool operator<(const State& s) { return evaluated_score < s.evaluated_score; }
+  bool operator>(const State& s) { return evaluated_score > s.evaluated_score; }
+  Score_t get_evaluated_score() const { return evaluated_score; }
+};
+
+bool operator<(const State& a, const State& b) {
+  return a.get_evaluated_score() < b.get_evaluated_score();
+}
+bool operator>(const State& a, const State& b) {
+  return a.get_evaluated_score() > b.get_evaluated_score();
+}
+bool operator<(const State::Action &a, const State::Action &b) {
+  return a.eval < b.eval;
+}
+bool operator>(const State::Action &a, const State::Action &b) {
+  return a.eval > b.eval;
+}
+
+State beamsearch(const std::vector<std::string> words,
+                 const int beam_width,
+                 const int beam_depth) {
+  int n = words.size();
+
+  using PQ =
+      std::priority_queue<State, std::vector<State>, std::greater<State>>;
+  PQ pq;
+  for (int i = 0; i < n; i++) {
+    State s(words, i);
+    pq.push(s);
+  }
+
+  State ret(words);
+  for (int i = 0; i < beam_depth; i++) {
+    // std::cout << "beamsearch, i = " << i << std::endl;
+    // ret.print();
+    PQ npq;
+    for (int j = 0; !pq.empty() && j < beam_width; j++) {
+      State now = pq.top();
+      pq.pop();
+      std::vector<State> res = now.best_x_State(5);
+      for (const State& s : res) {
+        npq.push(s);
+        if (ret < s) {
+          ret = s;
+        }
+      }
+    }
+    swap(pq, npq);
+  }
+  return ret;
+}
+
+int main() {
+  // ファイルの読み込み
+  std::ifstream fin("./2022_sample.txt");
+  int n = 0;                            // 使用する単語数
+  std::vector<std::string> s1, s2, s3;  // 漢字, カタカナ, 年ごとの出現頻度数
+
+  while (true) {
+    std::string c1 = "", c2 = "", c3 = "";
+    fin >> c1 >> c2 >> c3;
+    if (c1 == "" || c2 == "" || c3 == "") break;
+    s1.push_back(c1);
+    s2.push_back(c2);
+    s3.push_back(c3);
+    n++;
+  }
+
+  // 単語をカタカナ -> int にキャストして使えるようにする
+  std::vector<std::string> words;  // 使用する単語
+  for (int i = 0; i < n; i++) {
+    // std::cout << s1[i] << " " << s2[i] << " " << s3[i] << std::endl;
+    std::vector<int> int_s2 = katakana_to_int(s2[i]);
+    std::string s;
+    for (auto i : int_s2) s += char(i);
+    words.push_back(s);
+  }
+
+  State state(words);
+  state.print_use_word();
+  state.greedy();
+  // state.print();
+  state.print_katakana();
+
+  State beam_res = beamsearch(words, 5, 5);
+  // beam_res.print();
+  beam_res.print_katakana();
 }
