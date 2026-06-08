@@ -137,6 +137,12 @@ async fn perform_ocr_request(
             .text()
             .await
             .unwrap_or_else(|_| "Failed to read error response".to_string());
+
+            // 追加: エラーログ出力
+            eprintln!("VISION STATUS: {}", status);
+            eprintln!("VISION ERROR BODY: {}", error_text);
+
+            
         return Err(anyhow!(
             "Vision API returned status: {} - {}",
             status,

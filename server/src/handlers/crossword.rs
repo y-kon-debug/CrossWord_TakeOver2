@@ -292,7 +292,30 @@ async fn process_r2_crossword_request_internal(
 
     // Step 7: Generate crossword puzzle
     println!("Generating crossword puzzle...");
+
+    //追加
+    let difficulty = r2_request
+    .difficulty
+    .clone()
+    .unwrap_or_else(|| "normal".to_string());
+
     let crossword_result = if &r2_request.lang == "en" {
+    generate_en_crossword(
+        tokens,
+        texts,
+        progress,
+        &difficulty,
+    ).await?
+    }
+    else {
+        generate_crossword(
+            tokens,
+            texts,
+            progress,
+            &difficulty,
+        ).await?
+    };
+    /*let crossword_result = if &r2_request.lang == "en" {
         generate_en_crossword(
             tokens,
             texts,
@@ -305,7 +328,7 @@ async fn process_r2_crossword_request_internal(
             texts,
             progress,
         ).await?
-    };
+    };*/
 
     println!("R2-based crossword generation completed successfully");
 

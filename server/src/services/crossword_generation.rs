@@ -18,6 +18,8 @@ pub(crate) async fn generate_crossword(
     tokens: Vec<Token>,
     context_texts: Vec<String>,
     progress: &ProgressTracker,
+    // 追加: 難易度
+    difficulty: &str,
 ) -> Result<CrosswordPuzzle> {
     // Validate input - check if we have any tokens
     if tokens.is_empty() {
@@ -47,6 +49,8 @@ pub(crate) async fn generate_crossword(
                 &draft_puzzle.draft_clues,
                 &context_texts,
                 &draft_puzzle.language,
+                // 追加: 難易度を渡す
+                difficulty,
             ).await;
 
             let mut across_clues: Vec<Clue> = Vec::new();
@@ -80,6 +84,8 @@ pub(crate) async fn generate_en_crossword(
     tokens: Vec<Token>,
     context_texts: Vec<String>,
     progress: &ProgressTracker,
+    // 追加: 難易度
+    difficulty: &str,
 ) -> Result<CrosswordPuzzle> {
     // Validate input - check if we have any tokens
     if tokens.is_empty() {
@@ -97,6 +103,8 @@ pub(crate) async fn generate_en_crossword(
                 &draft_puzzle.draft_clues,
                 &context_texts,
                 &draft_puzzle.language,
+                // 追加: 難易度を渡す
+                difficulty,
             ).await;
 
             let mut across_clues: Vec<Clue> = Vec::new();
@@ -151,9 +159,17 @@ async fn generate_clues_from_draft(
     draft_clues: &Vec<DraftClue>,
     context_texts: &Vec<String>,
     lang: &str,
+    // 追加: 難易度を渡す
+    difficulty: &str,
 ) -> Vec<Clue> {
+    // 追加
+    let difficulty = difficulty.to_string();
+
+
     let clue_futures: Vec<_> = draft_clues.iter()
         .map(|draft_clue| {
+            // 追加
+            let difficulty = difficulty.clone();
             let mut context_text: String = String::new();
             let additional_hint = if draft_clue.context_position.0 == 9999usize {
                 None
@@ -179,10 +195,12 @@ async fn generate_clues_from_draft(
             
             async move {
                 let raw_clue_text = if lang == "en" {
-                    generate_en_clue(&draft_clue.answer, &c_context_text).await
+                    //generate_en_clue(&draft_clue.answer, &c_context_text).await
+                // 追加: 難易度を渡す
+                    generate_en_clue(&draft_clue.answer, &c_context_text, &difficulty,).await
                 }
                 else {
-                    generate_jp_clue(&draft_clue.answer, &draft_clue.surface, &c_context_text).await
+                    generate_jp_clue(&draft_clue.answer, &draft_clue.surface, &c_context_text, &difficulty,).await
                 };
                 let clue_text = match raw_clue_text {
                     Ok(t) => {

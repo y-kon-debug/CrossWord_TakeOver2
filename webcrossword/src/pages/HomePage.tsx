@@ -10,6 +10,8 @@ function HomePage() {
   const navigate = useNavigate()
   const {
     puzzle,
+    // ついか
+    savedPuzzles,
     isGenerating,
     generationProgress,
     generationStage,
@@ -22,6 +24,8 @@ function HomePage() {
   const [files, setFiles] = useState<File[]>([])
   const [formError, setFormError] = useState<string | null>(null)
   const [language, setLanguage] = useState<'ja' | 'en'>('ja')
+  // 追加
+  const [difficulty, setDifficulty] = useState<'easy' | 'normal' | 'hard'>('normal')
 
   // 生成完了時の処理
   useEffect(() => {
@@ -60,7 +64,8 @@ function HomePage() {
 
     try {
       const filteredUrls = urls.filter(url => url.trim())
-      await generatePuzzle(filteredUrls, files, language)
+      //await generatePuzzle(filteredUrls, files, language)
+        await generatePuzzle(filteredUrls, files, language, difficulty)
     } catch (error) {
       console.error('生成エラー:', error)
       if (!(error instanceof APIError)) {
@@ -77,6 +82,34 @@ function HomePage() {
       </header>
 
       <main className="main-content">
+        // 追加
+        {/* 保存済みパズル一覧 */}
+{Object.values(savedPuzzles).length > 0 && (
+  <div className="saved-puzzles">
+    <h2>保存済みパズル</h2>
+
+    {Object.values(savedPuzzles).map((savedPuzzle) => (
+      <div
+        key={savedPuzzle.id}
+        className="saved-puzzle-item"
+      >
+        <p>
+          {savedPuzzle.title}
+          {' '}
+          ({savedPuzzle.size.width}×{savedPuzzle.size.height})
+        </p>
+
+        <button
+          onClick={() => navigate(`/game/${savedPuzzle.id}`)}
+        >
+          開く
+        </button>
+      </div>
+    ))}
+  </div>
+)}
+
+
         {/* 現在のパズルがある場合の表示 */}
         {puzzle && !isGenerating && generationProgress !== 100 && (
           <div className="current-puzzle">
@@ -131,6 +164,45 @@ function HomePage() {
             <div className="language-selection">
               <h3>言語選択</h3>
               <div className="language-toggle">
+                // 追加
+                <div className="difficulty-selection">
+  <h3>難易度</h3>
+
+  <label>
+    <input
+      type="radio"
+      name="difficulty"
+      value="easy"
+      checked={difficulty === 'easy'}
+      onChange={(e) => setDifficulty(e.target.value as 'easy' | 'normal' | 'hard')}
+    />
+    かんたん
+  </label>
+
+  <label>
+    <input
+      type="radio"
+      name="difficulty"
+      value="normal"
+      checked={difficulty === 'normal'}
+      onChange={(e) => setDifficulty(e.target.value as 'easy' | 'normal' | 'hard')}
+    />
+    ふつう
+  </label>
+
+  <label>
+    <input
+      type="radio"
+      name="difficulty"
+      value="hard"
+      checked={difficulty === 'hard'}
+      onChange={(e) => setDifficulty(e.target.value as 'easy' | 'normal' | 'hard')}
+    />
+    むずかしい
+  </label>
+</div>
+
+
                 <label className={language === 'ja' ? 'selected' : ''}>
                   <input
                     type="radio"

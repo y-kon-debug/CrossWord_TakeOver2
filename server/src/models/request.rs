@@ -113,6 +113,8 @@ pub struct R2CrosswordRequest {
     pub urls: Vec<String>,
     pub r2_files: Vec<R2FileReference>,
     pub lang: String,
+    // 追加: 難易度
+    pub difficulty: Option<String>,
 }
 
 /// Reference to a file stored in R2

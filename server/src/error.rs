@@ -58,5 +58,12 @@ pub fn error_to_response(error: anyhow::Error) -> (StatusCode, Json<Value>) {
         _ => (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error"),
     };
 
+    //追加: ログ出力
+    eprintln!("RAW ERROR DEBUG: {:?}", error);
+    eprintln!("RAW ERROR MESSAGE: {}", error_message);
+    eprintln!("HTTP STATUS: {}", status);
+    eprintln!("CLIENT MESSAGE: {}", message);
+
+
     (status, Json(json!({"error": message})))
 }

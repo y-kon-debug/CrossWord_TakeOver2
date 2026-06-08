@@ -6,10 +6,15 @@ import { CluePanel } from '../components/CluePanel/CluePanel'
 import { GameControls } from '../components/GameControls/GameControls'
 import '../styles/GamePage.css'
 
+// 追加
+//import React, { useEffect, useRef, useState } from 'react'
+
+
 function GamePage() {
   const { puzzleId } = useParams<{ puzzleId: string }>()
   const navigate = useNavigate()
-  const { puzzle, setPuzzle, loadProgress, startTime, mistakes, settings, clearGenerationState } = useCrosswordStore()
+  // 追加savedPuzzles,
+  const { puzzle, savedPuzzles, setPuzzle, loadProgress, startTime, mistakes, settings, clearGenerationState } = useCrosswordStore()
   const [elapsedTime, setElapsedTime] = useState(0)
 
   // ホーム画面に戻る処理（生成状態をリセット）
@@ -35,20 +40,40 @@ function GamePage() {
         return
       }
       // 保存された進行状況があれば読み込む
-      loadProgress(puzzle.id)
+      //loadProgress(puzzle.id)
       return
     }
 
-    // 通常のパズルID: ストアの現在のパズルと一致するかチェック
+    /*// 通常のパズルID: ストアの現在のパズルと一致するかチェック
     if (puzzle && puzzle.id === puzzleId) {
       // 保存された進行状況があれば読み込む
-      loadProgress(puzzleId)
+      //loadProgress(puzzleId)
     } else {
       // 一致しないか、パズルがない場合
       alert('パズルが見つかりません。新しいクロスワードを生成してください。')
       clearGenerationState()
       navigate('/')
-    }
+    }*/
+// 追加
+if (puzzle && puzzle.id === puzzleId) {
+  // loadProgress(puzzleId)
+  return
+}
+
+const savedPuzzle = savedPuzzles[puzzleId]
+
+if (savedPuzzle) {
+  setPuzzle(savedPuzzle)
+  // loadProgress(puzzleId)
+  return
+}
+
+alert('パズルが見つかりません。新しいクロスワードを生成してください。')
+clearGenerationState()
+navigate('/')
+
+
+      
   }, [puzzleId, navigate, puzzle, setPuzzle, loadProgress])
 
   // タイマー

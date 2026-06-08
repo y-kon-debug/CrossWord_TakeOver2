@@ -49,3 +49,70 @@ async fn main() -> anyhow::Result<()> {
 
     Ok(())
 }
+
+/*
+use axum::{
+    routing::post,
+    Json,
+    Router,
+};
+use serde::{Deserialize, Serialize};
+use tower_http::cors::CorsLayer;
+
+#[derive(Deserialize)]
+struct TextRequest {
+    text: String,
+}
+
+#[derive(Serialize)]
+struct Token {
+    word: String,
+    katakana: String,
+}
+
+#[derive(Serialize)]
+struct TokenResponse {
+    tokens: Vec<Token>,
+}
+
+async fn tokenize_japanese(
+    Json(_req): Json<TextRequest>,
+) -> Json<TokenResponse> {
+    Json(TokenResponse {
+        tokens: vec![
+            Token { word: "温泉".into(), katakana: "オンセン".into() },
+            Token { word: "北海道".into(), katakana: "ホッカイドウ".into() },
+            Token { word: "旅行".into(), katakana: "リョコウ".into() },
+            Token { word: "泉質".into(), katakana: "センシツ".into() },
+            Token { word: "効能".into(), katakana: "コウノウ".into() },
+            Token { word: "観光".into(), katakana: "カンコウ".into() },
+            Token { word: "旅館".into(), katakana: "リョカン".into() },
+            Token { word: "自然".into(), katakana: "シゼン".into() },
+            Token { word: "露天風呂".into(), katakana: "ロテンブロ".into() },
+            Token { word: "源泉".into(), katakana: "ゲンセン".into() },
+            Token { word: "入浴".into(), katakana: "ニュウヨク".into() },
+            Token { word: "健康".into(), katakana: "ケンコウ".into() },
+        ],
+    })
+}
+
+#[tokio::main]
+async fn main() {
+    let app = Router::new()
+        .route("/tokenize", post(tokenize_japanese))
+        .route("/tokenize_japanese", post(tokenize_japanese))
+        .layer(CorsLayer::permissive());
+
+    let addr = "0.0.0.0:3000";
+
+    println!("Dummy word_analyzer running on {}", addr);
+
+    let listener = tokio::net::TcpListener::bind(addr)
+        .await
+        .unwrap();
+
+    axum::serve(listener, app)
+        .await
+        .unwrap();
+}
+        */
