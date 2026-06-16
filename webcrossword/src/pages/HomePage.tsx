@@ -64,8 +64,7 @@ function HomePage() {
 
     try {
       const filteredUrls = urls.filter(url => url.trim())
-      //await generatePuzzle(filteredUrls, files, language)
-        await generatePuzzle(filteredUrls, files, language, difficulty)
+      await generatePuzzle(filteredUrls, files, language, difficulty)
     } catch (error) {
       console.error('生成エラー:', error)
       if (!(error instanceof APIError)) {
@@ -164,45 +163,6 @@ function HomePage() {
             <div className="language-selection">
               <h3>言語選択</h3>
               <div className="language-toggle">
-                // 追加
-                <div className="difficulty-selection">
-  <h3>難易度</h3>
-
-  <label>
-    <input
-      type="radio"
-      name="difficulty"
-      value="easy"
-      checked={difficulty === 'easy'}
-      onChange={(e) => setDifficulty(e.target.value as 'easy' | 'normal' | 'hard')}
-    />
-    かんたん
-  </label>
-
-  <label>
-    <input
-      type="radio"
-      name="difficulty"
-      value="normal"
-      checked={difficulty === 'normal'}
-      onChange={(e) => setDifficulty(e.target.value as 'easy' | 'normal' | 'hard')}
-    />
-    ふつう
-  </label>
-
-  <label>
-    <input
-      type="radio"
-      name="difficulty"
-      value="hard"
-      checked={difficulty === 'hard'}
-      onChange={(e) => setDifficulty(e.target.value as 'easy' | 'normal' | 'hard')}
-    />
-    むずかしい
-  </label>
-</div>
-
-
                 <label className={language === 'ja' ? 'selected' : ''}>
                   <input
                     type="radio"
@@ -224,6 +184,46 @@ function HomePage() {
                     disabled={isGenerating}
                   />
                   English
+                </label>
+              </div>
+            </div>
+
+            {/* 難易度選択 */}
+            <div className="difficulty-selection">
+              <h3>難易度</h3>
+              <div className="difficulty-toggle">
+                <label className={difficulty === 'easy' ? 'selected' : ''}>
+                  <input
+                    type="radio"
+                    name="difficulty"
+                    value="easy"
+                    checked={difficulty === 'easy'}
+                    onChange={(e) => setDifficulty(e.target.value as 'easy' | 'normal' | 'hard')}
+                    disabled={isGenerating}
+                  />
+                  かんたん
+                </label>
+                <label className={difficulty === 'normal' ? 'selected' : ''}>
+                  <input
+                    type="radio"
+                    name="difficulty"
+                    value="normal"
+                    checked={difficulty === 'normal'}
+                    onChange={(e) => setDifficulty(e.target.value as 'easy' | 'normal' | 'hard')}
+                    disabled={isGenerating}
+                  />
+                  ふつう
+                </label>
+                <label className={difficulty === 'hard' ? 'selected' : ''}>
+                  <input
+                    type="radio"
+                    name="difficulty"
+                    value="hard"
+                    checked={difficulty === 'hard'}
+                    onChange={(e) => setDifficulty(e.target.value as 'easy' | 'normal' | 'hard')}
+                    disabled={isGenerating}
+                  />
+                  むずかしい
                 </label>
               </div>
             </div>

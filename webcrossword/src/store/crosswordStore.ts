@@ -24,6 +24,9 @@ interface CrosswordStore {
   mistakes: number;
   incorrectCells: Array<{ x: number; y: number }>;
 
+  // 答え表示
+  showAnswers: boolean;
+
   // 日本語入力状態
   inputState: InputState;
 
@@ -56,6 +59,7 @@ interface CrosswordStore {
   loadProgress: (puzzleId: string) => void;
   resetGame: () => void;
   updateSettings: (settings: Partial<UserSettings>) => void;
+  toggleShowAnswers: () => void;
 
   // 生成関連のアクション 追加difficulty?: string
   generatePuzzle: (urls: string[], files: File[], lang?: string, difficulty?: string) => Promise<string>;
@@ -92,6 +96,7 @@ export const useCrosswordStore = create<CrosswordStore>()(
       endTime: null,
       mistakes: 0,
       incorrectCells: [],
+      showAnswers: false,
       inputState: initialInputState,
       settings: defaultSettings,
       savedProgress: {},
@@ -116,6 +121,7 @@ export const useCrosswordStore = create<CrosswordStore>()(
           endTime: null,
           mistakes: 0,
           incorrectCells: [],
+          showAnswers: false,
           inputState: initialInputState,
         })
       },
@@ -286,6 +292,7 @@ export const useCrosswordStore = create<CrosswordStore>()(
           endTime: null,
           mistakes: 0,
           incorrectCells: [],
+          showAnswers: false,
           inputState: initialInputState,
         })
       },
@@ -295,6 +302,11 @@ export const useCrosswordStore = create<CrosswordStore>()(
         set({
           settings: { ...get().settings, ...newSettings },
         })
+      },
+
+      // 答えの表示/非表示を切り替え
+      toggleShowAnswers: () => {
+        set({ showAnswers: !get().showAnswers })
       },
 
       // クロスワード生成  追加 , difficulty = 'normal'
@@ -330,6 +342,7 @@ export const useCrosswordStore = create<CrosswordStore>()(
             ...puzzle,
             id: puzzleId,
             title: puzzle.title || `生成されたクロスワード ${new Date().toLocaleString()}`,
+            difficulty: difficulty as 'easy' | 'normal' | 'hard',
             createdAt: new Date().toISOString(),
           }
 
@@ -341,10 +354,6 @@ export const useCrosswordStore = create<CrosswordStore>()(
             generationError: null,
           })
 
-          // 生成されたパズルをすぐに設定
-          //state.setPuzzle(puzzleWithId)
-
-          //　追加
           // 生成されたパズルを保存
           set((currentState) => ({
             savedPuzzles: {
@@ -409,11 +418,7 @@ export const useCrosswordStore = create<CrosswordStore>()(
     }),
     {
       name: 'crossword-storage',
-      /*partialize: (state) => ({
-        savedProgress: state.savedProgress,
-        settings: state.settings,
-      }),*/
-        partialize: (state) => ({
+      partialize: (state) => ({
         savedProgress: state.savedProgress,
         savedPuzzles: state.savedPuzzles,
         settings: state.settings,

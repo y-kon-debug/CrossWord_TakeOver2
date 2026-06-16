@@ -206,8 +206,6 @@ async function startR2CrosswordGeneration(
   }
 
   // Step 3: R2ファイル参照をバックエンドに送信
-  //const r2Request = createR2Request(urls, r2Files, lang)
-  // 追加
   const r2Request = createR2Request(
   urls,
   r2Files,

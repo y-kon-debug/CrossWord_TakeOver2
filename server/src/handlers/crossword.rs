@@ -158,19 +158,8 @@ async fn process_r2_crossword_request_internal(
 
     let mut analyzed_texts: Vec<RemoteTokens> = Vec::new();
     for text in &texts {
-        // println!{"{}", text};
         match analyze_text(&client, text.clone(), &r2_request.lang).await {
             Ok(remote_tokens) => {
-
-                /* 周辺文章位置ズレデバッグ用 */
-                // let text_char: Vec<char> = text.chars().collect();
-                
-                // for token in &remote_tokens.tokens {
-                //     let range = token.positions[0].char_start..token.positions[0].char_end;
-                //     let ex = &text_char[range];
-                //     println!{"{}({}), {:?}", token.word, token.katakana, ex};
-                // }
-
                 analyzed_texts.push(remote_tokens)
             },
             Err(_) => {},
@@ -251,41 +240,62 @@ async fn process_r2_crossword_request_internal(
         .sum::<f64>()
         .sqrt();
 
-    let filtered_tokens_with_text: Vec<Token> = unfiltered_tokens_with_text
+    // 偏差値 d = 10 * (x - mean) / s + 50 を計算するヘルパー
+    let deviation_score = |importance: f64| -> f64 {
+        if s == 0.0 { 50.0 } else { 10.0 * (importance - mean) / s + 50.0 }
+    };
+
+    // 採用する候補語の上限数。
+    // 閾値（偏差値○○以上）で絞る方式は、出現頻度の分布が
+    // 「少数の頻出語＋大多数の1回語」に二極化しているため、
+    // 「頻出語だけ(少なすぎ)」か「ほぼ全部(重要度が効かない)」の二択しかできなかった。
+    // そこで「重要度が高い順に上位N語を取る」方式に変更し、
+    // 重要な語を中心に据えつつ、プールサイズを文書長に依存せず一定に保つ。
+    const MAX_CANDIDATE_WORDS: usize = 150;
+
+    // 基本フィルタ（読み2文字以上・表層2文字以上）を通過した語に偏差値を付与する
+    let mut scored_tokens: Vec<Token> = unfiltered_tokens_with_text
         .into_iter()
         .filter(|x| x.katakana.chars().count() >= 2)
         .filter(|x| x.word.chars().count() > 1)
-        .filter(|x| {
-            let d = 10f64 * (x.importance - mean) / s + 50f64;
-            50f64 <= d
-        })
         .map(|token| {
-            let d = 10f64 * (token.importance - mean) / s + 50f64;
-            Token {
-                importance: d,
-                ..token
-            }
+            let d = deviation_score(token.importance);
+            Token { importance: d, ..token }
         })
         .collect();
+
+    // 同じ重要度の語（＝1回しか出現しない大多数の語）が偏ってしまわないよう、
+    // 先にシャッフルしてから重要度の降順で安定ソートする。
+    // こうすると、同点の語同士はランダムな順序のまま並ぶため、
+    // 上位N語のうち同点帯から採用される語が生成のたびに変わり、多様性が確保される。
+    {
+        use rand::seq::SliceRandom;
+        scored_tokens.shuffle(&mut rand::thread_rng());
+    }
+    scored_tokens.sort_by(|a, b| b.importance.total_cmp(&a.importance));
+
+    let total_scored = scored_tokens.len();
+    let filtered_tokens_with_text: Vec<Token> = scored_tokens
+        .into_iter()
+        .take(MAX_CANDIDATE_WORDS)
+        .collect();
+
+    println!(
+        "[重要度フィルタ] 基本フィルタ通過{}語のうち、重要度上位{}語を採用",
+        total_scored, filtered_tokens_with_text.len()
+    );
+    {
+        let sample: Vec<String> = filtered_tokens_with_text.iter()
+            .take(20)
+            .map(|t| format!("{}({:.0})", t.word, t.importance))
+            .collect();
+        println!("[重要度フィルタ] 採用上位語: {}", sample.join(", "));
+    }
 
     let tokens: Vec<Token> = filtered_tokens_with_text
         .iter()
         .map(|token| token.clone())
         .collect();
-
-    /* 周辺文章位置ズレデバッグ用 */
-    // for token in &tokens {
-    //     let context = (token.positions[0].text_index, token.positions[0].char_range.clone());
-    //     let c: Vec<char> = texts[context.0].chars().collect();
-    //     let cc = &c[context.1];
-    //     println!{"{}({}): {:?}", token.word, token.katakana, cc};
-    // }
-
-    // let mut dtoken = tokens.clone();
-    // dtoken.sort_by(|x, y| y.importance.total_cmp(&x.importance));
-    // for token in dtoken {
-    //     println!{"{}({}): {}", token.word, token.katakana, token.importance};
-    // }
 
     // Step 6: Extract context for each token
     progress.update("word_analysis_context", "Extracting context...");

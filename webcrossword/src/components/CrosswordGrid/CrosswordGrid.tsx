@@ -10,6 +10,7 @@ export const CrosswordGrid: React.FC = () => {
     currentCell,
     currentDirection,
     incorrectCells,
+    showAnswers,
     setCurrentCell,
     setCurrentDirection,
     updateCell,
@@ -226,6 +227,7 @@ export const CrosswordGrid: React.FC = () => {
               isSelected={currentCell?.x === x && currentCell?.y === y}
               isHighlighted={isCellHighlighted(x, y)}
               isIncorrect={isCellIncorrect(x, y)}
+              showAnswer={showAnswers}
               onCellClick={handleCellClick}
               onInput={handleInput}
               onDelete={handleDelete}

@@ -24,6 +24,7 @@ url = "2.0"
 tokio-util = { version = "0.7", features = ["io"] }
 tokio-stream = { version = "0.1", features = ["sync"] }
 anyhow = "1.0.100"
+rand = "0.8"
 uuid = { version = "1.0", features = ["v4"] }
 mime_guess = "2.0"
 

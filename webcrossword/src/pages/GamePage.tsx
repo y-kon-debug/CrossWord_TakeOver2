@@ -6,9 +6,11 @@ import { CluePanel } from '../components/CluePanel/CluePanel'
 import { GameControls } from '../components/GameControls/GameControls'
 import '../styles/GamePage.css'
 
-// 追加
-//import React, { useEffect, useRef, useState } from 'react'
-
+const DIFFICULTY_LABELS: Record<'easy' | 'normal' | 'hard', string> = {
+  easy: 'かんたん',
+  normal: 'ふつう',
+  hard: 'むずかしい',
+}
 
 function GamePage() {
   const { puzzleId } = useParams<{ puzzleId: string }>()
@@ -44,17 +46,6 @@ function GamePage() {
       return
     }
 
-    /*// 通常のパズルID: ストアの現在のパズルと一致するかチェック
-    if (puzzle && puzzle.id === puzzleId) {
-      // 保存された進行状況があれば読み込む
-      //loadProgress(puzzleId)
-    } else {
-      // 一致しないか、パズルがない場合
-      alert('パズルが見つかりません。新しいクロスワードを生成してください。')
-      clearGenerationState()
-      navigate('/')
-    }*/
-// 追加
 if (puzzle && puzzle.id === puzzleId) {
   // loadProgress(puzzleId)
   return
@@ -115,6 +106,11 @@ navigate('/')
         </button>
         <h1>{puzzle.title}</h1>
         <div className="game-info">
+          {puzzle.difficulty && (
+            <span className={`difficulty-badge difficulty-badge--${puzzle.difficulty}`}>
+              難易度: {DIFFICULTY_LABELS[puzzle.difficulty]}
+            </span>
+          )}
           {settings.showTimer && <span>タイマー: {formatTime(elapsedTime)}</span>}
           {settings.showMistakes && <span>ミス: {mistakes}</span>}
         </div>

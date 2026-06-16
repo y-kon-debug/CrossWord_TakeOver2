@@ -157,8 +157,14 @@ fn extract_text_from_element(element: &scraper::ElementRef) -> String {
     // Parse the HTML to remove unwanted elements
     let temp_doc = Html::parse_fragment(&html_string);
 
-    // Extract text from specific elements only
-    let text_selectors = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "div", "span", "a", "li", "td", "th"];
+    // 抽出対象は段落・見出し・リスト項目・表セルなどの「本文を構成する末端要素」に限定する。
+    // div/span/a のようなコンテナ/インライン要素も対象に含めると、
+    // (1) 内部のp/liなどと文章が二重に抽出される
+    // (2) <style>/<script>/<nav>などの除外対象タグが入れ子になっていても、
+    //     親要素の.text()がその子孫テキストまで拾ってしまい、CSSやJSのコードや
+    //     ナビゲーションの文言がそのまま本文に混入する
+    // という問題が起きるため、本文を直接構成する要素だけを対象にする。
+    let text_selectors = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote", "td", "th", "dd", "dt", "figcaption"];
     let mut text_parts = Vec::new();
 
     for selector_str in &text_selectors {
@@ -189,23 +195,27 @@ fn extract_text_from_element(element: &scraper::ElementRef) -> String {
     clean_text(&combined_text)
 }
 
-/// Check if an element should be skipped based on its ancestors or attributes.
-fn should_skip_element(element: &scraper::ElementRef) -> bool {
-    // Check if the element itself or any of its ancestors should be excluded
-    let exclude_tags = ["script", "style", "nav", "header", "footer", "aside", "noscript",
-                       "iframe", "object", "embed", "applet", "canvas", "svg"];
-    let exclude_classes = ["navigation", "nav", "menu", "sidebar", "advertisement", "ads",
-                          "social-share", "comments", "comment", "metadata", "meta",
-                          "css", "javascript", "js", "style-block", "inline-style"];
+const EXCLUDE_TAGS: [&str; 13] = [
+    "script", "style", "nav", "header", "footer", "aside", "noscript",
+    "iframe", "object", "embed", "applet", "canvas", "svg",
+];
 
+const EXCLUDE_CLASSES: [&str; 28] = [
+    "navigation", "nav", "menu", "sidebar", "advertisement", "ads",
+    "social-share", "comments", "comment", "metadata", "meta",
+    "css", "javascript", "js", "style-block", "inline-style",
+    // 出典・脚注・関連リンクなど、本文の主旨とは関係のない定型ブロック
+    // （Wikipediaなどの百科事典系サイトで特に多く見られる）
+    "reference", "citation", "navbox", "infobox", "thumb",
+    "mw-editsection", "noprint", "hatnote", "catlinks",
+    "vector-toc", "mw-cite-backlink", "footnote",
+];
+
+/// 要素自身が除外対象かどうかを判定する（祖先要素は見ない）。
+fn is_element_excluded_by_self(element: &scraper::ElementRef) -> bool {
     // Check current element
     let tag_name = element.value().name();
-    if exclude_tags.contains(&tag_name) {
-        return true;
-    }
-
-    // Check for inline styles (skip elements with style attributes)
-    if element.value().attr("style").is_some() {
+    if EXCLUDE_TAGS.contains(&tag_name) {
         return true;
     }
 
@@ -220,8 +230,9 @@ fn should_skip_element(element: &scraper::ElementRef) -> bool {
 
     // Check classes
     if let Some(class_attr) = element.value().attr("class") {
-        for exclude_class in &exclude_classes {
-            if class_attr.contains(exclude_class) {
+        let class_attr_lower = class_attr.to_lowercase();
+        for exclude_class in &EXCLUDE_CLASSES {
+            if class_attr_lower.contains(exclude_class) {
                 return true;
             }
         }
@@ -244,14 +255,28 @@ fn should_skip_element(element: &scraper::ElementRef) -> bool {
         }
     }
 
-    // Skip elements with display: none (if somehow they made it through)
-    if let Some(style) = element.value().attr("style") {
-        if style.contains("display:none") || style.contains("display: none") {
-            return true;
-        }
+    // Skip elements with inline styles (covers both generic inline styling
+    // and explicit display:none / hidden elements)
+    if element.value().attr("style").is_some() {
+        return true;
     }
 
     false
+}
+
+/// 要素自身、またはその祖先要素のいずれかが除外対象かどうかを判定する。
+/// 祖先のチェックを行うのは、例えば <nav><div><p>...</p></div></nav> のように
+/// 除外対象タグの内部に本文選択用セレクタにマッチする要素がネストしている場合、
+/// 要素自身だけを見ても除外対象だと判定できないため。
+fn should_skip_element(element: &scraper::ElementRef) -> bool {
+    if is_element_excluded_by_self(element) {
+        return true;
+    }
+
+    element
+        .ancestors()
+        .filter_map(scraper::ElementRef::wrap)
+        .any(|ancestor| is_element_excluded_by_self(&ancestor))
 }
 
 /// Clean up extracted text.

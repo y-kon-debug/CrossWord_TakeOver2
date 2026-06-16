@@ -3,7 +3,7 @@ import { useCrosswordStore } from '../../store/crosswordStore'
 import './GameControls.css'
 
 export const GameControls: React.FC = () => {
-  const { puzzle, resetGame, checkCompletion, saveProgress, startTime, endTime, mistakes, clearIncorrectCells } = useCrosswordStore()
+  const { puzzle, resetGame, checkCompletion, saveProgress, startTime, endTime, mistakes, clearIncorrectCells, showAnswers, toggleShowAnswers } = useCrosswordStore()
 
   const handleCheck = useCallback(() => {
     // まず以前のincorrectセルをクリア
@@ -45,6 +45,14 @@ export const GameControls: React.FC = () => {
     alert('進行状況を保存しました')
   }, [saveProgress])
 
+  const handleToggleShowAnswers = useCallback(() => {
+    if (!showAnswers) {
+      const confirmed = window.confirm('答えを表示しますか？')
+      if (!confirmed) return
+    }
+    toggleShowAnswers()
+  }, [showAnswers, toggleShowAnswers])
+
 
   if (!puzzle) {
     return null
@@ -62,6 +70,14 @@ export const GameControls: React.FC = () => {
 
       <button className="control-button reset-button" onClick={handleReset} title="パズルをリセット">
         リセット
+      </button>
+
+      <button
+        className={`control-button reveal-button${showAnswers ? ' active' : ''}`}
+        onClick={handleToggleShowAnswers}
+        title="答えの表示/非表示を切り替え"
+      >
+        {showAnswers ? '答えを隠す' : '答えを表示'}
       </button>
     </div>
   )

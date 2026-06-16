@@ -49,6 +49,7 @@ export interface CrosswordPuzzle {
     down: Clue[];
   };
   language: 'ja' | 'en'; // 日本語または英語
+  difficulty?: 'easy' | 'normal' | 'hard'; // 生成時に指定された難易度
   author?: string;
   createdAt?: string;
 }

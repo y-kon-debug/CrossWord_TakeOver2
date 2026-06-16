@@ -31,6 +31,14 @@
   background-color: #f5f5f5;
 }
 
+.crossword-cell.answer-revealed {
+  background-color: #fef2f2;
+}
+
+.crossword-cell.answer-revealed .cell-letter {
+  color: #b91c1c;
+}
+
 .crossword-cell.incorrect {
   background-color: #ffeaea;
   border-color: #ff4444;

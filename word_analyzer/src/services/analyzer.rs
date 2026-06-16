@@ -76,15 +76,34 @@ fn unwrap_feature(x: Option<&String>) -> Option<String> {
     }
 }
 
+/// 文字列がカタカナ（と長音符ー）のみで構成されているかを判定する。
+/// 辞書フォーマット（UniDicの26カラム形式 / IPAdic互換の9カラム形式など）によって
+/// 「読み」が格納されるフィールドのインデックスが異なるため、
+/// 固定インデックスに依存せず「実際にカタカナの文字列が入っているフィールド」を
+/// 優先的に採用することで、どちらの形式でも正しく読みを取得できるようにする。
+fn is_katakana_reading(s: &str) -> bool {
+    !s.is_empty() && s.chars().all(|c| matches!(c, '\u{30A0}'..='\u{30FF}'))
+}
+
 fn extract_katakana_reading(feature: &WordFeature, surface: &str) -> String {
-    // 既存実装と同じ優先順位: l_form > kana_token > 表層形
-    if let Some(l_form) = &feature.l_form {
-        l_form.clone()
-    } else if let Some(kana_token) = &feature.kana_token {
-        kana_token.clone()
-    } else {
-        surface.to_string()
+    let candidates = [
+        &feature.l_form,
+        &feature.kana_token,
+        &feature.lemma,
+        &feature.pron_token,
+        &feature.kana_base,
+        &feature.pron_base,
+    ];
+
+    for candidate in candidates {
+        if let Some(reading) = candidate {
+            if is_katakana_reading(reading) {
+                return reading.clone();
+            }
+        }
     }
+
+    surface.to_string()
 }
 
 fn is_meaningful_noun(noun: &str) -> bool {
@@ -155,6 +174,12 @@ impl MorphologicalWebAnalyzer {
                         let surface = token.surface();
                         if !surface.trim().is_empty() && is_meaningful_noun(surface) {
                             let reading = extract_katakana_reading(&feature, surface);
+                            if reading == surface {
+                                println!(
+                                    "[診断] 読み取得失敗 surface={} 生のfeature文字列=\"{}\"",
+                                    surface, token.feature()
+                                );
+                            }
                             let word_key = (surface.to_string(), reading.clone());
 
                             // 位置情報を取得

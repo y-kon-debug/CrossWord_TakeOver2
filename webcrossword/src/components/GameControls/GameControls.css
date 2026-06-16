@@ -48,6 +48,25 @@
   background-color: var(--cell-highlight);
 }
 
+.reveal-button {
+  background-color: transparent;
+  color: #b91c1c;
+  border: 2px solid #b91c1c;
+}
+
+.reveal-button:hover {
+  background-color: #fef2f2;
+}
+
+.reveal-button.active {
+  background-color: #b91c1c;
+  color: white;
+}
+
+.reveal-button.active:hover {
+  background-color: #991b1b;
+}
+
 .complete-button {
   background-color: #ff9800;
   color: white;
