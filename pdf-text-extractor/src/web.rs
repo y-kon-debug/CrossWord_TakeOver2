@@ -177,9 +177,17 @@ fn extract_text_from_element(element: &scraper::ElementRef) -> String {
 
                 // Get the text content of this element (only direct text, not descendants)
                 let text = elem.text().collect::<Vec<_>>().join(" ").trim().to_string();
-                if !text.is_empty() {
-                    text_parts.push(text);
+                if text.is_empty() {
+                    continue;
                 }
+
+                // 本文らしさフィルタ（リンク密度・最小文字数）で
+                // ナビ・関連リンク・ラベルなどの非本文ブロックを構造的に除外する
+                if !is_valid_body_block(&elem, &text) {
+                    continue;
+                }
+
+                text_parts.push(text);
             }
         }
     }
@@ -210,6 +218,48 @@ const EXCLUDE_CLASSES: [&str; 28] = [
     "mw-editsection", "noprint", "hatnote", "catlinks",
     "vector-toc", "mw-cite-backlink", "footnote",
 ];
+
+// ── 本文抽出の詳細設定（ここを調整すれば本文抽出の厳しさが変わる）──────────
+/// ブロック内のリンク文字比率がこれを超えたら「本文でない」として除外する。
+/// 0.4 = 4割以上がリンク文字なら捨てる。ナビ・関連記事・タグ一覧の排除に効く。
+const MAX_LINK_DENSITY: f64 = 0.4;
+/// この文字数未満のブロックは本文とみなさず除外する（見出しは例外的に残す）。
+/// ボタン名・ラベル・「もっと見る」などの短い非本文断片の除去が狙い。
+const MIN_BLOCK_CHARS: usize = 20;
+// ────────────────────────────────────────────────────────────────────
+
+/// 要素のリンク密度（<a>タグ内の文字数 / 要素全体の文字数）を返す。
+/// ナビゲーションや関連リンク集はこの値が高くなる。
+fn link_density(element: &scraper::ElementRef) -> f64 {
+    let total: usize = element.text().map(|t| t.chars().count()).sum();
+    if total == 0 {
+        return 0.0;
+    }
+    let link_chars: usize = match Selector::parse("a") {
+        Ok(selector) => element
+            .select(&selector)
+            .flat_map(|a| a.text())
+            .map(|t| t.chars().count())
+            .sum(),
+        Err(_) => 0,
+    };
+    link_chars as f64 / total as f64
+}
+
+/// ブロックが本文として妥当かを判定する（リンク密度・最小文字数）。
+fn is_valid_body_block(element: &scraper::ElementRef, text: &str) -> bool {
+    // 見出しは短くても本文構造上重要なので、文字数の足切りから除外する
+    let tag = element.value().name();
+    let is_heading = matches!(tag, "h1" | "h2" | "h3" | "h4" | "h5" | "h6");
+    if !is_heading && text.chars().count() < MIN_BLOCK_CHARS {
+        return false;
+    }
+    // リンク密度が高いブロック（ナビ・リンク集）は本文でないとみなす
+    if link_density(element) > MAX_LINK_DENSITY {
+        return false;
+    }
+    true
+}
 
 /// 要素自身が除外対象かどうかを判定する（祖先要素は見ない）。
 fn is_element_excluded_by_self(element: &scraper::ElementRef) -> bool {
@@ -314,8 +364,13 @@ mod tests {
                 <nav>Navigation</nav>
                 <main>
                     <h1>Main Title</h1>
-                    <p>This is a paragraph with important content.</p>
-                    <p>Another paragraph.</p>
+                    <p>This is a paragraph with important content that is clearly long enough.</p>
+                    <p>Another sufficiently long paragraph of real body text goes here.</p>
+                    <p>Read more</p>
+                    <ul>
+                        <li><a href="/a">Related link one</a></li>
+                        <li><a href="/b">Related link two</a></li>
+                    </ul>
                 </main>
                 <footer>Footer content</footer>
                 <script>console.log('script');</script>
@@ -324,14 +379,20 @@ mod tests {
         "#;
 
         let result = extract_text_from_html(html).unwrap();
+        // 見出しと十分な長さの本文段落は抽出される
         assert!(result.contains("Main Title"));
-        assert!(result.contains("This is a paragraph with important content."));
-        assert!(result.contains("Another paragraph."));
+        assert!(result.contains("This is a paragraph with important content that is clearly long enough."));
+        assert!(result.contains("Another sufficiently long paragraph of real body text goes here."));
 
-        // Should not contain navigation, footer, or script content
+        // ナビ・フッター・スクリプトは除外される
         assert!(!result.contains("Navigation"));
         assert!(!result.contains("Footer content"));
         assert!(!result.contains("console.log"));
+
+        // MIN_BLOCK_CHARS未満の短い断片は除外される
+        assert!(!result.contains("Read more"));
+        // リンク密度が高いブロック（関連リンク集）は除外される
+        assert!(!result.contains("Related link"));
     }
 
     #[test]
