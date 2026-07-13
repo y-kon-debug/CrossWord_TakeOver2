@@ -9,12 +9,13 @@ export const GameControls: React.FC = () => {
     // まず以前のincorrectセルをクリア
     clearIncorrectCells()
 
-    // チェックを実行（これによりincorrectCellsが更新される）
-    const isComplete = checkCompletion()
+    // チェックを実行（countMistakes=true でワード単位のミス回数を加算）
+    const isComplete = checkCompletion(true)
 
     if (isComplete) {
-      // 完成時の詳細情報を計算
-      const playTime = startTime && endTime ? endTime - startTime : 0
+      // checkCompletionでストアが更新されるため、最新の値を読み直す
+      const { mistakes: latestMistakes, startTime: st, endTime: et } = useCrosswordStore.getState()
+      const playTime = st && et ? et - st : 0
       const formatTime = (ms: number) => {
         const totalSeconds = Math.floor(ms / 1000)
         const minutes = Math.floor(totalSeconds / 60)
@@ -22,7 +23,7 @@ export const GameControls: React.FC = () => {
         return `${minutes}分${seconds}秒`
       }
 
-      alert(`🎉 おめでとうございます！パズルが完成しました！\n\nクリア時間: ${formatTime(playTime)}\nミス数: ${mistakes}回\nパズルサイズ: ${puzzle?.size.width} × ${puzzle?.size.height}`)
+      alert(`🎉 おめでとうございます！パズルが完成しました！\n\nクリア時間: ${formatTime(playTime)}\nミス数: ${latestMistakes}回\nパズルサイズ: ${puzzle?.size.width} × ${puzzle?.size.height}`)
     } else {
       alert('まだ完成していません。間違った箇所が赤くハイライトされています。')
 

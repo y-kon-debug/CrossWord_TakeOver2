@@ -54,7 +54,7 @@ interface CrosswordStore {
   updateCell: (x: number, y: number, letter: string) => void;
   clearCell: (x: number, y: number) => void;
   setInputState: (state: Partial<InputState>) => void;
-  checkCompletion: () => boolean;
+  checkCompletion: (countMistakes?: boolean) => boolean;
   saveProgress: () => void;
   loadProgress: (puzzleId: string) => void;
   resetGame: () => void;
@@ -194,13 +194,20 @@ export const useCrosswordStore = create<CrosswordStore>()(
         })
       },
 
-      // 完成判定
-      checkCompletion: () => {
+      // 完成判定。countMistakes=true のとき（チェックボタン押下時）のみ、
+      // ワード単位でミス回数を累積加算する。
+      checkCompletion: (countMistakes = false) => {
         const { puzzle } = get()
         if (!puzzle) return false
 
+        // セルの正誤判定（英語は大文字小文字を区別しない）
+        const isCorrect = (userInput?: string, letter?: string): boolean =>
+          puzzle.language === 'en'
+            ? (userInput ?? '').toUpperCase() === (letter ?? '').toUpperCase()
+            : userInput === letter
+
+        // セル単位の走査（完成判定＋誤答マスのハイライト用）
         let isComplete = true
-        let mistakeCount = 0
         const incorrectCells: Array<{ x: number; y: number }> = []
 
         puzzle.grid.forEach((row, y) => {
@@ -208,27 +215,50 @@ export const useCrosswordStore = create<CrosswordStore>()(
             if (!cell.isBlocked) {
               if (!cell.userInput) {
                 isComplete = false
-              } else if (cell.letter) {
-                // 英語の場合は大文字小文字を区別しない比較
-                const isCorrect = puzzle.language === 'en'
-                  ? cell.userInput.toUpperCase() === cell.letter.toUpperCase()
-                  : cell.userInput === cell.letter
-
-                if (!isCorrect) {
-                  isComplete = false
-                  mistakeCount++
-                  incorrectCells.push({ x, y })
-                }
+              } else if (cell.letter && !isCorrect(cell.userInput, cell.letter)) {
+                isComplete = false
+                incorrectCells.push({ x, y })
               }
             }
           })
         })
 
-        // 完成状態を常に更新する
+        // ミス回数はワード（行・列）単位で数える:
+        // ・そのワードの全マスが入力済み かつ 1マスでも間違っている → ミス1回
+        // ・入力が途中／全く未入力のワードは数えない
+        // これにより、1ワードずつ入力してチェックを繰り返しても、
+        // 正解ワードや空欄によってミス回数が水増しされない。
+        let wordMistakes = 0
+        const allClues = [...puzzle.clues.across, ...puzzle.clues.down]
+        for (const clue of allClues) {
+          let allFilled = true
+          let anyWrong = false
+          for (let i = 0; i < clue.length; i++) {
+            const cx = clue.direction === 'across' ? clue.startPosition.x + i : clue.startPosition.x
+            const cy = clue.direction === 'down' ? clue.startPosition.y + i : clue.startPosition.y
+            const cell = puzzle.grid[cy]?.[cx]
+            if (!cell) continue
+            if (!cell.userInput) {
+              allFilled = false
+              break
+            }
+            if (cell.letter && !isCorrect(cell.userInput, cell.letter)) {
+              anyWrong = true
+            }
+          }
+          if (allFilled && anyWrong) {
+            wordMistakes++
+          }
+        }
+
         set({
           isCompleted: isComplete,
-          endTime: isComplete ? Date.now() : null,
-          mistakes: mistakeCount,
+          // 完成時刻は「最初に完成した瞬間」だけ記録する。
+          // 既に記録済みなら上書きしない（チェックを押すたびに完成時刻が
+          // 更新されてクリア時間が伸び続けるのを防ぐ）。
+          endTime: isComplete ? (get().endTime ?? Date.now()) : null,
+          // チェックボタン押下時のみ、間違ったワード数を既存のミス回数に累積加算する
+          ...(countMistakes ? { mistakes: get().mistakes + wordMistakes } : {}),
           incorrectCells,
         })
 
@@ -276,12 +306,18 @@ export const useCrosswordStore = create<CrosswordStore>()(
 
       // ゲームをリセット
       resetGame: () => {
-        const { puzzle } = get()
+        const { puzzle, savedProgress } = get()
         if (!puzzle) return
 
         const resetGrid = puzzle.grid.map((row) =>
           row.map((cell) => ({ ...cell, userInput: undefined }))
         )
+
+        // 保存済みの進行状況も削除する。
+        // これをしないと、リセットしても再読み込み時に savedProgress から
+        // リセット前の入力が復元されてしまい、「リセット＝白紙」が一貫しない。
+        const newSavedProgress = { ...savedProgress }
+        delete newSavedProgress[puzzle.id]
 
         set({
           puzzle: { ...puzzle, grid: resetGrid },
@@ -294,6 +330,7 @@ export const useCrosswordStore = create<CrosswordStore>()(
           incorrectCells: [],
           showAnswers: false,
           inputState: initialInputState,
+          savedProgress: newSavedProgress,
         })
       },
 

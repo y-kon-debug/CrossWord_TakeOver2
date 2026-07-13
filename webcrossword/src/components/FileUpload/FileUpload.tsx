@@ -1,4 +1,5 @@
 import React, { useState, useRef, DragEvent, ChangeEvent } from 'react'
+import { ENABLE_IMAGE_UPLOAD } from '../../config'
 import './FileUpload.css'
 
 // ファイルのアップロード状態
@@ -93,11 +94,11 @@ export const FileUpload: React.FC<FileUploadProps> = ({
     const fileArray = Array.from(fileList)
 
     fileArray.forEach((file, index) => {
-      // PDF形式チェック
-      // if (file.type !== 'application/pdf') {
-      //   newErrors.push(`ファイル ${index + 1} "${file.name}" はPDF形式ではありません`)
-      //   return
-      // }
+      // 画像機能がオフのときは画像ファイルを拒否する（Vision API課金を防ぐ）
+      if (!ENABLE_IMAGE_UPLOAD && file.type.startsWith('image/')) {
+        newErrors.push(`ファイル ${index + 1} "${file.name}" は画像のため利用できません（画像機能は無効です）`)
+        return
+      }
 
       // ファイルサイズチェック
       if (file.size > maxFileSize) {
@@ -220,7 +221,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
       <input
         ref={fileInputRef}
         type="file"
-        accept="application/pdf,image/*,text/*"
+        accept={ENABLE_IMAGE_UPLOAD ? 'application/pdf,image/*,text/*' : 'application/pdf,text/*'}
         multiple
         onChange={handleFileSelect}
         style={{ display: 'none' }}

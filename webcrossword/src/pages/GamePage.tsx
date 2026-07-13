@@ -16,7 +16,7 @@ function GamePage() {
   const { puzzleId } = useParams<{ puzzleId: string }>()
   const navigate = useNavigate()
   // 追加savedPuzzles,
-  const { puzzle, savedPuzzles, setPuzzle, loadProgress, startTime, mistakes, settings, clearGenerationState } = useCrosswordStore()
+  const { puzzle, savedPuzzles, setPuzzle, loadProgress, startTime, endTime, isCompleted, mistakes, settings, clearGenerationState } = useCrosswordStore()
   const [elapsedTime, setElapsedTime] = useState(0)
 
   // ホーム画面に戻る処理（生成状態をリセット）
@@ -54,8 +54,11 @@ if (puzzle && puzzle.id === puzzleId) {
 const savedPuzzle = savedPuzzles[puzzleId]
 
 if (savedPuzzle) {
+  // まず生成直後の盤面をセットし、その上に保存済みの進行状況（入力内容・
+  // 経過時間・ミス数）があれば復元する。ページ再読み込みやブラウザを閉じた後の
+  // 「続きから」を実現する。setPuzzle→loadProgressの順で上書きする点が重要。
   setPuzzle(savedPuzzle)
-  // loadProgress(puzzleId)
+  loadProgress(puzzleId)
   return
 }
 
@@ -71,13 +74,20 @@ navigate('/')
   useEffect(() => {
     if (!startTime || !settings.showTimer) return
 
+    // パズル完成後はタイマーを止め、完成時刻(endTime)までの経過時間で固定する
+    if (isCompleted) {
+      const finalElapsed = Math.floor(((endTime ?? Date.now()) - startTime) / 1000)
+      setElapsedTime(finalElapsed)
+      return
+    }
+
     const interval = setInterval(() => {
       const elapsed = Math.floor((Date.now() - startTime) / 1000)
       setElapsedTime(elapsed)
     }, 1000)
 
     return () => clearInterval(interval)
-  }, [startTime, settings.showTimer])
+  }, [startTime, settings.showTimer, isCompleted, endTime])
 
   const formatTime = (seconds: number): string => {
     const mins = Math.floor(seconds / 60)
