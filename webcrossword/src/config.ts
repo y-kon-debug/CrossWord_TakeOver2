@@ -13,4 +13,4 @@
  *
  * ★切り替え方: ここを true / false に変えるだけ。
  */
-export const ENABLE_IMAGE_UPLOAD = true;
+export const ENABLE_IMAGE_UPLOAD = false;
