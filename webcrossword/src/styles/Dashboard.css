@@ -1,0 +1,324 @@
+/**
+ * 学習到達度ダッシュボードのスタイル
+ * 配色は dataviz の検証済みパレット（既知=青/境界=黄/未知=灰）。
+ * 領域色・チャート地色・インクは CSS 変数で一元管理し、ダーク対応する。
+ */
+.dashboard {
+  /* 領域色（relief rule: 色は凡例/ラベル/テーブルで補う） */
+  --zone-known: #2a78d6;
+  --zone-boundary: #eda100;
+  --zone-unknown: #898781;
+
+  /* チャート地色・インク（dataviz 参照パレット） */
+  --viz-surface: #fcfcfb;
+  --viz-ink: #0b0b0b;
+  --viz-ink-2: #52514e;
+  --viz-muted: #898781;
+  --viz-grid: #e1e0d9;
+  --viz-border: rgba(11, 11, 11, 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  .dashboard {
+    --zone-known: #3987e5;
+    --zone-boundary: #c98500;
+    --zone-unknown: #898781;
+    --viz-surface: #1a1a19;
+    --viz-ink: #ffffff;
+    --viz-ink-2: #c3c2b7;
+    --viz-grid: #2c2c2a;
+    --viz-border: rgba(255, 255, 255, 0.1);
+  }
+}
+
+/* ---- サマリ（stat tiles） ---- */
+.dashboard__summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.stat-tile {
+  position: relative;
+  background: var(--viz-surface);
+  border: 1px solid var(--viz-border);
+  border-radius: 10px;
+  padding: 1rem 1rem 0.9rem;
+  overflow: hidden;
+}
+.stat-tile__bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+}
+.stat-tile__label {
+  color: var(--viz-ink-2);
+  font-size: 0.85rem;
+}
+.stat-tile__value {
+  color: var(--viz-ink);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.stat-tile__sub {
+  color: var(--viz-muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- コントロール行 ---- */
+.dashboard__controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.dashboard__control-btns {
+  display: flex;
+  gap: 0.5rem;
+}
+.zone-legend {
+  display: flex;
+  gap: 1rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  color: var(--viz-ink-2);
+  font-size: 0.9rem;
+}
+.zone-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.zone-legend__swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.dashboard__btn {
+  background: var(--zone-known);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.dashboard__btn--ghost {
+  background: transparent;
+  color: var(--viz-ink-2);
+  border: 1px solid var(--viz-border);
+}
+.dashboard__btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* ---- パネル ---- */
+.dashboard__panel {
+  background: var(--viz-surface);
+  border: 1px solid var(--viz-border);
+  border-radius: 12px;
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+.dashboard__panel h2 {
+  color: var(--viz-ink);
+  font-size: 1.1rem;
+  margin: 0 0 1rem;
+}
+
+.dashboard__empty {
+  text-align: center;
+  padding: 3rem 1rem;
+  color: var(--viz-ink-2);
+}
+.dashboard__hint {
+  font-size: 0.8rem;
+  color: var(--viz-muted);
+  margin-top: 0.75rem;
+}
+
+/* ---- チャート共通 ---- */
+.chart {
+  position: relative;
+}
+.chart__svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.chart__grid {
+  stroke: var(--viz-grid);
+  stroke-width: 1;
+}
+.chart__band-gap {
+  stroke: var(--viz-surface);
+  stroke-width: 2;
+}
+.chart__crosshair {
+  stroke: var(--viz-ink-2);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.chart__ytick,
+.chart__xtick {
+  fill: var(--viz-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.chart__tooltip {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: var(--viz-surface);
+  border: 1px solid var(--viz-border);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.85rem;
+  color: var(--viz-ink);
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+.chart__tooltip-title {
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+.chart__tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.chart__tooltip-swatch,
+.chart__direct-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  display: inline-block;
+}
+.chart__direct-labels {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  justify-content: center;
+  color: var(--viz-ink-2);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.chart__direct-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.chart-empty {
+  color: var(--viz-muted);
+  text-align: center;
+  padding: 2rem;
+}
+
+/* ---- ヒートマップ ---- */
+.heatmap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-x: auto;
+}
+.heatmap__row {
+  display: grid;
+  grid-template-columns: 160px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 520px;
+}
+.heatmap__rowlabel {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--viz-ink-2);
+  font-size: 0.85rem;
+  overflow: hidden;
+}
+.heatmap__rowindex {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--viz-grid);
+  color: var(--viz-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.heatmap__rowtitle {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.heatmap__cells {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.heatmap__cell {
+  min-width: 64px;
+  height: 34px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.4rem;
+  color: #fff;
+  font-size: 0.75rem;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+  cursor: default;
+}
+.heatmap__cell--empty {
+  opacity: 0.55;
+  outline: 1px dashed var(--viz-border);
+}
+.heatmap__cellterm {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.heatmap__rowsummary {
+  color: var(--viz-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- テーブル ---- */
+.dashboard__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  color: var(--viz-ink);
+}
+.dashboard__table th,
+.dashboard__table td {
+  border-bottom: 1px solid var(--viz-border);
+  padding: 0.5rem 0.75rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard__table th:first-child,
+.dashboard__table td:first-child {
+  text-align: left;
+}
+
+@media (max-width: 640px) {
+  .dashboard__summary {
+    grid-template-columns: 1fr;
+  }
+}

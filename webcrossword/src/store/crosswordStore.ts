@@ -9,6 +9,7 @@ import type {
   UserSettings,
 } from '../types/crossword'
 import { generateCrossword, APIError } from '../services/api'
+import { clueKey } from '../utils/recordPlay'
 
 interface CrosswordStore {
   // 現在のパズル
@@ -39,6 +40,13 @@ interface CrosswordStore {
   // 追加
   savedPuzzles: Record<string, CrosswordPuzzle>;
 
+  // --- 学習到達度の計測（プレイ中に収集し、完成時に Attempt へ変換する） ---
+  // キーは clueKey(direction, number)。詳細は utils/recordPlay.ts。
+  wordMistakes: Record<string, number>; // 全埋め かつ 誤りでチェックされた回数
+  additionalHintUsed: Record<string, boolean>; // 追加ヒントを開いたワード
+  revealedClues: Record<string, boolean>; // 答え表示時に未完成だったワード
+  wordFirstInputAt: Record<string, number>; // ワードに最初に入力した時刻
+  attemptsRecorded: boolean; // このパズルの完成を既に記録済みか
 
   // 生成関連の状態
   isGenerating: boolean;
@@ -67,6 +75,10 @@ interface CrosswordStore {
   setGenerationError: (error: string | null) => void;
   clearGenerationState: () => void;
   clearIncorrectCells: () => void;
+
+  // 学習到達度計測のアクション
+  markAdditionalHintUsed: (direction: Direction, number: number) => void;
+  markAttemptsRecorded: () => void;
 }
 
 const initialInputState: InputState = {
@@ -104,6 +116,13 @@ export const useCrosswordStore = create<CrosswordStore>()(
       // 追加
       savedPuzzles: {},
 
+      // 学習到達度計測の初期状態
+      wordMistakes: {},
+      additionalHintUsed: {},
+      revealedClues: {},
+      wordFirstInputAt: {},
+      attemptsRecorded: false,
+
       // 生成関連の初期状態
       isGenerating: false,
       generationProgress: 0,
@@ -123,6 +142,12 @@ export const useCrosswordStore = create<CrosswordStore>()(
           incorrectCells: [],
           showAnswers: false,
           inputState: initialInputState,
+          // 新しいパズルに入るので計測をリセット
+          wordMistakes: {},
+          additionalHintUsed: {},
+          revealedClues: {},
+          wordFirstInputAt: {},
+          attemptsRecorded: false,
         })
       },
 
@@ -158,8 +183,27 @@ export const useCrosswordStore = create<CrosswordStore>()(
           })
         )
 
+        // このセルを含むワード（ヨコ・タテ）について、最初の入力時刻を記録する。
+        // solveTimeMs（そのワードにかかった時間）の近似に使う。
+        const firstInput = { ...get().wordFirstInputAt }
+        const across = puzzle.clues.across.find(
+          (c) => c.startPosition.y === y && x >= c.startPosition.x && x < c.startPosition.x + c.length
+        )
+        const down = puzzle.clues.down.find(
+          (c) => c.startPosition.x === x && y >= c.startPosition.y && y < c.startPosition.y + c.length
+        )
+        if (across) {
+          const k = clueKey('across', across.number)
+          if (firstInput[k] === undefined) firstInput[k] = Date.now()
+        }
+        if (down) {
+          const k = clueKey('down', down.number)
+          if (firstInput[k] === undefined) firstInput[k] = Date.now()
+        }
+
         set({
           puzzle: { ...puzzle, grid: newGrid },
+          wordFirstInputAt: firstInput,
         })
 
         // 自動チェック機能が有効な場合、完成判定を行う
@@ -229,6 +273,8 @@ export const useCrosswordStore = create<CrosswordStore>()(
         // これにより、1ワードずつ入力してチェックを繰り返しても、
         // 正解ワードや空欄によってミス回数が水増しされない。
         let wordMistakes = 0
+        // ワード単位の誤答回数（学習到達度計測用）。チェック押下時のみ加算する。
+        const perWordMistakes = { ...get().wordMistakes }
         const allClues = [...puzzle.clues.across, ...puzzle.clues.down]
         for (const clue of allClues) {
           let allFilled = true
@@ -248,6 +294,10 @@ export const useCrosswordStore = create<CrosswordStore>()(
           }
           if (allFilled && anyWrong) {
             wordMistakes++
+            if (countMistakes) {
+              const k = clueKey(clue.direction, clue.number)
+              perWordMistakes[k] = (perWordMistakes[k] ?? 0) + 1
+            }
           }
         }
 
@@ -258,7 +308,7 @@ export const useCrosswordStore = create<CrosswordStore>()(
           // 更新されてクリア時間が伸び続けるのを防ぐ）。
           endTime: isComplete ? (get().endTime ?? Date.now()) : null,
           // チェックボタン押下時のみ、間違ったワード数を既存のミス回数に累積加算する
-          ...(countMistakes ? { mistakes: get().mistakes + wordMistakes } : {}),
+          ...(countMistakes ? { mistakes: get().mistakes + wordMistakes, wordMistakes: perWordMistakes } : {}),
           incorrectCells,
         })
 
@@ -331,6 +381,12 @@ export const useCrosswordStore = create<CrosswordStore>()(
           showAnswers: false,
           inputState: initialInputState,
           savedProgress: newSavedProgress,
+          // 計測もリセット（リセット＝白紙）
+          wordMistakes: {},
+          additionalHintUsed: {},
+          revealedClues: {},
+          wordFirstInputAt: {},
+          attemptsRecorded: false,
         })
       },
 
@@ -343,7 +399,34 @@ export const useCrosswordStore = create<CrosswordStore>()(
 
       // 答えの表示/非表示を切り替え
       toggleShowAnswers: () => {
-        set({ showAnswers: !get().showAnswers })
+        const willShow = !get().showAnswers
+        const { puzzle } = get()
+
+        // 「答えを表示」する瞬間、まだ完成していないワードを「諦め（revealed）」として
+        // 記録する。既に自力で正解済みのワードは影響を受けない。
+        if (willShow && puzzle) {
+          const revealed = { ...get().revealedClues }
+          const isCorrect = (u?: string, l?: string) =>
+            puzzle.language === 'en'
+              ? (u ?? '').toUpperCase() === (l ?? '').toUpperCase()
+              : u === l
+          for (const clue of [...puzzle.clues.across, ...puzzle.clues.down]) {
+            let complete = true
+            for (let i = 0; i < clue.length; i++) {
+              const cx = clue.direction === 'across' ? clue.startPosition.x + i : clue.startPosition.x
+              const cy = clue.direction === 'down' ? clue.startPosition.y + i : clue.startPosition.y
+              const cell = puzzle.grid[cy]?.[cx]
+              if (!cell || !cell.userInput || !isCorrect(cell.userInput, cell.letter)) {
+                complete = false
+                break
+              }
+            }
+            if (!complete) revealed[clueKey(clue.direction, clue.number)] = true
+          }
+          set({ showAnswers: willShow, revealedClues: revealed })
+        } else {
+          set({ showAnswers: willShow })
+        }
       },
 
       // クロスワード生成  追加 , difficulty = 'normal'
@@ -451,6 +534,18 @@ export const useCrosswordStore = create<CrosswordStore>()(
       // 間違ったセルをクリア
       clearIncorrectCells: () => {
         set({ incorrectCells: [] })
+      },
+
+      // 追加ヒントを開いたワードを記録
+      markAdditionalHintUsed: (direction, number) => {
+        const k = clueKey(direction, number)
+        if (get().additionalHintUsed[k]) return
+        set({ additionalHintUsed: { ...get().additionalHintUsed, [k]: true } })
+      },
+
+      // このパズルの完成を Attempt として記録済みにする（二重記録防止）
+      markAttemptsRecorded: () => {
+        set({ attemptsRecorded: true })
       },
     }),
     {

@@ -265,6 +265,8 @@ function HomePage() {
 
       <footer className="page-footer">
         <a href="/settings">設定</a>
+        {' | '}
+        <a href="/dashboard">学習到達度ダッシュボード</a>
       </footer>
     </div>
   )

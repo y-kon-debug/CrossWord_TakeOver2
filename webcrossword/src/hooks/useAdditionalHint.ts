@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { Clue } from '../types/crossword';
+import { useCrosswordStore } from '../store/crosswordStore';
 
 interface UseAdditionalHintReturn {
   selectedClue: Clue | null;
@@ -15,6 +16,7 @@ interface UseAdditionalHintReturn {
 export const useAdditionalHint = (): UseAdditionalHintReturn => {
   const [selectedClue, setSelectedClue] = useState<Clue | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const markAdditionalHintUsed = useCrosswordStore((s) => s.markAdditionalHintUsed);
 
   /**
    * 追加ヒントダイアログを開く
@@ -25,8 +27,10 @@ export const useAdditionalHint = (): UseAdditionalHintReturn => {
     if (clue.additionalHint) {
       setSelectedClue(clue);
       setIsDialogOpen(true);
+      // 学習到達度の計測: このワードで追加ヒントを使ったことを記録
+      markAdditionalHintUsed(clue.direction, clue.number);
     }
-  }, []);
+  }, [markAdditionalHintUsed]);
 
   /**
    * 追加ヒントダイアログを閉じる

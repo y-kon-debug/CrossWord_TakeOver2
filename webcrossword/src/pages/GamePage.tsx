@@ -1,6 +1,8 @@
 import { useParams, useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useCrosswordStore } from '../store/crosswordStore'
+import { useLearningStore } from '../store/learningStore'
+import { buildPlayRecord } from '../utils/recordPlay'
 import { CrosswordGrid } from '../components/CrosswordGrid/CrosswordGrid'
 import { CluePanel } from '../components/CluePanel/CluePanel'
 import { GameControls } from '../components/GameControls/GameControls'
@@ -18,6 +20,12 @@ function GamePage() {
   // 追加savedPuzzles,
   const { puzzle, savedPuzzles, setPuzzle, loadProgress, startTime, endTime, isCompleted, mistakes, settings, clearGenerationState } = useCrosswordStore()
   const [elapsedTime, setElapsedTime] = useState(0)
+
+  // 学習到達度ストア（完成時に Attempt を記録する）
+  const learningLoaded = useLearningStore((s) => s.loaded)
+  const initLearning = useLearningStore((s) => s.init)
+  const registerPlayedPuzzle = useLearningStore((s) => s.registerPlayedPuzzle)
+  const recordAttempt = useLearningStore((s) => s.recordAttempt)
 
   // ホーム画面に戻る処理（生成状態をリセット）
   const handleBackToHome = () => {
@@ -88,6 +96,35 @@ navigate('/')
 
     return () => clearInterval(interval)
   }, [startTime, settings.showTimer, isCompleted, endTime])
+
+  // 学習到達度ストアを読み込む（永続化データの上書きを防ぐため記録前に必須）
+  useEffect(() => {
+    if (!learningLoaded) void initLearning()
+  }, [learningLoaded, initLearning])
+
+  // パズル完成時に、各ワードの解答実績を Attempt として記録する。
+  // 二重記録は store.attemptsRecorded で防ぐ。学習ストアの読み込み完了を待つ。
+  useEffect(() => {
+    if (!isCompleted || !learningLoaded) return
+    const st = useCrosswordStore.getState()
+    if (st.attemptsRecorded || !st.puzzle) return
+
+    st.markAttemptsRecorded()
+    const record = buildPlayRecord(st.puzzle, {
+      wordMistakes: st.wordMistakes,
+      additionalHintUsed: st.additionalHintUsed,
+      revealedClues: st.revealedClues,
+      wordFirstInputAt: st.wordFirstInputAt,
+      completedAt: st.endTime ?? Date.now(),
+    })
+
+    void (async () => {
+      await registerPlayedPuzzle(record.puzzleId, record.lectureTitle, record.concepts)
+      for (const a of record.attempts) {
+        await recordAttempt(a)
+      }
+    })()
+  }, [isCompleted, learningLoaded, registerPlayedPuzzle, recordAttempt])
 
   const formatTime = (seconds: number): string => {
     const mins = Math.floor(seconds / 60)
