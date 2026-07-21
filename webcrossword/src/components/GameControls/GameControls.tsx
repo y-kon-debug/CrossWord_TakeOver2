@@ -3,7 +3,7 @@ import { useCrosswordStore } from '../../store/crosswordStore'
 import './GameControls.css'
 
 export const GameControls: React.FC = () => {
-  const { puzzle, resetGame, checkCompletion, saveProgress, startTime, endTime, mistakes, clearIncorrectCells, showAnswers, toggleShowAnswers } = useCrosswordStore()
+  const { puzzle, resetGame, checkCompletion, saveProgress, clearIncorrectCells, showAnswers, toggleShowAnswers } = useCrosswordStore()
 
   const handleCheck = useCallback(() => {
     // まず以前のincorrectセルをクリア
@@ -13,9 +13,10 @@ export const GameControls: React.FC = () => {
     const isComplete = checkCompletion(true)
 
     if (isComplete) {
-      // checkCompletionでストアが更新されるため、最新の値を読み直す
-      const { mistakes: latestMistakes, startTime: st, endTime: et } = useCrosswordStore.getState()
-      const playTime = st && et ? et - st : 0
+      // checkCompletionでストアが更新されるため、最新の値を読み直す。
+      // クリア時間は「パズル画面を開いていた実プレイ時間」を使う（完成時に確定済み）。
+      const { mistakes: latestMistakes, accumulatedTime } = useCrosswordStore.getState()
+      const playTime = accumulatedTime
       const formatTime = (ms: number) => {
         const totalSeconds = Math.floor(ms / 1000)
         const minutes = Math.floor(totalSeconds / 60)
@@ -32,7 +33,7 @@ export const GameControls: React.FC = () => {
         clearIncorrectCells()
       }, 3000)
     }
-  }, [checkCompletion, clearIncorrectCells, startTime, endTime, mistakes, puzzle])
+  }, [checkCompletion, clearIncorrectCells, puzzle])
 
   const handleReset = useCallback(() => {
     const confirmed = window.confirm('パズルをリセットしますか？入力内容はすべて削除されます。')

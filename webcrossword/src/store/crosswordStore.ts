@@ -25,6 +25,12 @@ interface CrosswordStore {
   mistakes: number;
   incorrectCells: Array<{ x: number; y: number }>;
 
+  // タイマー（パズル画面を開いている間だけ進む）
+  // accumulatedTime: 確定済みの実プレイ時間(ms)
+  // timerRunningSince: 現在計測中ならその開始時刻、停止中は null
+  accumulatedTime: number;
+  timerRunningSince: number | null;
+
   // 答え表示
   showAnswers: boolean;
 
@@ -79,6 +85,10 @@ interface CrosswordStore {
   // 学習到達度計測のアクション
   markAdditionalHintUsed: (direction: Direction, number: number) => void;
   markAttemptsRecorded: () => void;
+
+  // タイマー制御（パズル画面のマウント/アンマウントで呼ぶ）
+  startTimer: () => void;
+  pauseTimer: () => void;
 }
 
 const initialInputState: InputState = {
@@ -108,6 +118,8 @@ export const useCrosswordStore = create<CrosswordStore>()(
       endTime: null,
       mistakes: 0,
       incorrectCells: [],
+      accumulatedTime: 0,
+      timerRunningSince: null,
       showAnswers: false,
       inputState: initialInputState,
       settings: defaultSettings,
@@ -142,6 +154,9 @@ export const useCrosswordStore = create<CrosswordStore>()(
           incorrectCells: [],
           showAnswers: false,
           inputState: initialInputState,
+          // タイマーもリセット（画面を開いたときに開始する）
+          accumulatedTime: 0,
+          timerRunningSince: null,
           // 新しいパズルに入るので計測をリセット
           wordMistakes: {},
           additionalHintUsed: {},
@@ -301,12 +316,21 @@ export const useCrosswordStore = create<CrosswordStore>()(
           }
         }
 
+        // 完成したらタイマーを止めて実プレイ時間を確定する。
+        // （計測中でなければ何もしない＝二重計上を防ぐ）
+        const since = get().timerRunningSince
+        const timerFreeze =
+          isComplete && since != null
+            ? { accumulatedTime: get().accumulatedTime + (Date.now() - since), timerRunningSince: null }
+            : {}
+
         set({
           isCompleted: isComplete,
           // 完成時刻は「最初に完成した瞬間」だけ記録する。
           // 既に記録済みなら上書きしない（チェックを押すたびに完成時刻が
           // 更新されてクリア時間が伸び続けるのを防ぐ）。
           endTime: isComplete ? (get().endTime ?? Date.now()) : null,
+          ...timerFreeze,
           // チェックボタン押下時のみ、間違ったワード数を既存のミス回数に累積加算する
           ...(countMistakes ? { mistakes: get().mistakes + wordMistakes, wordMistakes: perWordMistakes } : {}),
           incorrectCells,
@@ -317,8 +341,16 @@ export const useCrosswordStore = create<CrosswordStore>()(
 
       // 進行状況を保存
       saveProgress: () => {
-        const { puzzle, currentCell, currentDirection, startTime, mistakes, savedProgress } = get()
+        const { puzzle, currentCell, currentDirection, startTime, mistakes, savedProgress, timerRunningSince, accumulatedTime } = get()
         if (!puzzle || !startTime) return
+
+        // 計測中なら現時点までを確定してから保存する（走行は継続＝再アンカー）。
+        let acc = accumulatedTime
+        if (timerRunningSince != null) {
+          const now = Date.now()
+          acc = accumulatedTime + (now - timerRunningSince)
+          set({ accumulatedTime: acc, timerRunningSince: now })
+        }
 
         const progress: GameProgress = {
           puzzleId: puzzle.id,
@@ -328,6 +360,7 @@ export const useCrosswordStore = create<CrosswordStore>()(
           startTime,
           lastSavedAt: Date.now(),
           mistakes,
+          accumulatedTime: acc,
         }
 
         set({
@@ -350,6 +383,9 @@ export const useCrosswordStore = create<CrosswordStore>()(
             currentDirection: progress.currentDirection,
             startTime: progress.startTime,
             mistakes: progress.mistakes,
+            // 保存済みの実プレイ時間を復元。計測は画面表示時に再開する。
+            accumulatedTime: progress.accumulatedTime ?? 0,
+            timerRunningSince: null,
           })
         }
       },
@@ -381,6 +417,9 @@ export const useCrosswordStore = create<CrosswordStore>()(
           showAnswers: false,
           inputState: initialInputState,
           savedProgress: newSavedProgress,
+          // タイマーもリセット（リセット＝白紙）
+          accumulatedTime: 0,
+          timerRunningSince: null,
           // 計測もリセット（リセット＝白紙）
           wordMistakes: {},
           additionalHintUsed: {},
@@ -546,6 +585,24 @@ export const useCrosswordStore = create<CrosswordStore>()(
       // このパズルの完成を Attempt として記録済みにする（二重記録防止）
       markAttemptsRecorded: () => {
         set({ attemptsRecorded: true })
+      },
+
+      // タイマー開始（パズル画面表示時）。完成後は動かさない。
+      // 画面を開くたびに計測開始点を「今」に取り直す。これにより、
+      // 万一前回の pause が漏れていても、画面を閉じていた間は決して数えない。
+      startTimer: () => {
+        if (get().isCompleted) return
+        set({ timerRunningSince: Date.now() })
+      },
+
+      // タイマー停止（画面を離れるとき）。計測中の分を確定して止める。
+      pauseTimer: () => {
+        const since = get().timerRunningSince
+        if (since == null) return
+        set({
+          accumulatedTime: get().accumulatedTime + (Date.now() - since),
+          timerRunningSince: null,
+        })
       },
     }),
     {

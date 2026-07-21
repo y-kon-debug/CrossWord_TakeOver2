@@ -1,11 +1,21 @@
+import { useEffect } from 'react'
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
 import HomePage from './pages/HomePage'
 import GamePage from './pages/GamePage'
 import SettingsPage from './pages/SettingsPage'
 import DashboardPage from './pages/DashboardPage'
+import { useCrosswordStore } from './store/crosswordStore'
 import './styles/App.css'
+import './styles/theme.css'
 
 function App() {
+  // 設定のテーマを <html data-theme="..."> に反映する。
+  // これを見て index.css / theme.css / 各画面のCSSが配色を切り替える。
+  const theme = useCrosswordStore((s) => s.settings.theme)
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+  }, [theme])
+
   return (
     <Router>
       <div className="app">

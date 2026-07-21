@@ -9,8 +9,6 @@ import '../styles/HomePage.css'
 function HomePage() {
   const navigate = useNavigate()
   const {
-    puzzle,
-    // ついか
     savedPuzzles,
     isGenerating,
     generationProgress,
@@ -81,9 +79,8 @@ function HomePage() {
       </header>
 
       <main className="main-content">
-        // 追加
-        {/* 保存済みパズル一覧 */}
-{Object.values(savedPuzzles).length > 0 && (
+        {/* 保存済みパズル一覧（生成中・生成完了の遷移中は隠す） */}
+{!isGenerating && generationProgress !== 100 && Object.values(savedPuzzles).length > 0 && (
   <div className="saved-puzzles">
     <h2>保存済みパズル</h2>
 
@@ -108,28 +105,6 @@ function HomePage() {
   </div>
 )}
 
-
-        {/* 現在のパズルがある場合の表示 */}
-        {puzzle && !isGenerating && generationProgress !== 100 && (
-          <div className="current-puzzle">
-            <h2>生成済みパズル</h2>
-            <p>{puzzle.title} ({puzzle.size.width}×{puzzle.size.height})</p>
-            <div className="puzzle-actions">
-              <button
-                onClick={() => navigate('/game/current')}
-                className="play-button"
-              >
-                プレイする
-              </button>
-              <button
-                onClick={() => clearGenerationState()}
-                className="new-puzzle-button"
-              >
-                新しく生成
-              </button>
-            </div>
-          </div>
-        )}
 
         {/* 生成完了時の表示 */}
         {!isGenerating && generationProgress === 100 && !generationError && (
@@ -263,11 +238,14 @@ function HomePage() {
         )}
       </main>
 
-      <footer className="page-footer">
-        <a href="/settings">設定</a>
-        {' | '}
-        <a href="/dashboard">学習到達度ダッシュボード</a>
-      </footer>
+      {/* 生成中・生成完了の遷移中はナビゲーションを隠す（完成すると自動でパズル画面へ移るため） */}
+      {!isGenerating && generationProgress !== 100 && (
+        <footer className="page-footer">
+          <a href="/settings">設定</a>
+          {' | '}
+          <a href="/dashboard">学習到達度ダッシュボード</a>
+        </footer>
+      )}
     </div>
   )
 }

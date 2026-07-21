@@ -18,17 +18,15 @@
   --viz-border: rgba(11, 11, 11, 0.1);
 }
 
-@media (prefers-color-scheme: dark) {
-  .dashboard {
-    --zone-known: #3987e5;
-    --zone-boundary: #c98500;
-    --zone-unknown: #898781;
-    --viz-surface: #1a1a19;
-    --viz-ink: #ffffff;
-    --viz-ink-2: #c3c2b7;
-    --viz-grid: #2c2c2a;
-    --viz-border: rgba(255, 255, 255, 0.1);
-  }
+:root[data-theme='dark'] .dashboard {
+  --zone-known: #3987e5;
+  --zone-boundary: #c98500;
+  --zone-unknown: #898781;
+  --viz-surface: #1a1a19;
+  --viz-ink: #ffffff;
+  --viz-ink-2: #c3c2b7;
+  --viz-grid: #2c2c2a;
+  --viz-border: rgba(255, 255, 255, 0.1);
 }
 
 /* ---- サマリ（stat tiles） ---- */

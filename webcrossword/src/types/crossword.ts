@@ -83,6 +83,8 @@ export interface GameProgress {
   startTime: number;
   lastSavedAt: number;
   mistakes: number;
+  // パズル画面を開いている間だけ加算した実プレイ時間(ms)。
+  accumulatedTime?: number;
 }
 
 // ユーザー設定

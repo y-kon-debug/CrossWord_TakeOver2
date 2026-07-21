@@ -18,7 +18,7 @@ function GamePage() {
   const { puzzleId } = useParams<{ puzzleId: string }>()
   const navigate = useNavigate()
   // 追加savedPuzzles,
-  const { puzzle, savedPuzzles, setPuzzle, loadProgress, startTime, endTime, isCompleted, mistakes, settings, clearGenerationState } = useCrosswordStore()
+  const { puzzle, savedPuzzles, setPuzzle, loadProgress, isCompleted, mistakes, settings, clearGenerationState, startTimer, pauseTimer } = useCrosswordStore()
   const [elapsedTime, setElapsedTime] = useState(0)
 
   // 学習到達度ストア（完成時に Attempt を記録する）
@@ -78,24 +78,26 @@ navigate('/')
       
   }, [puzzleId, navigate, puzzle, setPuzzle, loadProgress])
 
-  // タイマー
+  // タイマー: パズル画面を開いている間だけ進める。
+  // マウントで計測開始、アンマウント（画面を離れる）で停止・確定する。
+  // 経過時間 = 確定済み(accumulatedTime) + 計測中の分。完成後は自動で止まる。
   useEffect(() => {
-    if (!startTime || !settings.showTimer) return
+    if (!puzzle) return
 
-    // パズル完成後はタイマーを止め、完成時刻(endTime)までの経過時間で固定する
-    if (isCompleted) {
-      const finalElapsed = Math.floor(((endTime ?? Date.now()) - startTime) / 1000)
-      setElapsedTime(finalElapsed)
-      return
-    }
+    // 完成済みのパズルを開き直したときは計測を再開しない
+    if (!isCompleted) startTimer()
 
     const interval = setInterval(() => {
-      const elapsed = Math.floor((Date.now() - startTime) / 1000)
-      setElapsedTime(elapsed)
-    }, 1000)
+      const s = useCrosswordStore.getState()
+      const ms = s.accumulatedTime + (s.timerRunningSince ? Date.now() - s.timerRunningSince : 0)
+      setElapsedTime(Math.floor(ms / 1000))
+    }, 250)
 
-    return () => clearInterval(interval)
-  }, [startTime, settings.showTimer, isCompleted, endTime])
+    return () => {
+      clearInterval(interval)
+      pauseTimer()
+    }
+  }, [puzzle?.id, isCompleted, startTimer, pauseTimer])
 
   // 学習到達度ストアを読み込む（永続化データの上書きを防ぐため記録前に必須）
   useEffect(() => {

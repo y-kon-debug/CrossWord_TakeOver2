@@ -67,33 +67,8 @@
   outline-offset: 2px;
 }
 
-/* ダークテーマ対応 */
-@media (prefers-color-scheme: dark) {
-  .clue-item {
-    color: #e0e0e0;
-  }
-
-  .clue-item:hover {
-    background-color: #333;
-  }
-
-  .clue-item.selected {
-    background-color: #1a237e;
-    border-color: #3f51b5;
-  }
-
-  .clue-number {
-    color: #e0e0e0;
-  }
-
-  .clue-text {
-    color: #bbb;
-  }
-
-  .additional-hint-button:hover {
-    background-color: #444;
-  }
-}
+/* ダークテーマは設定連動（data-theme）で styles/theme.css が担当する。
+   OSのprefers-color-schemeには追従しない（アプリの設定を正とするため）。 */
 
 /* レスポンシブ対応 */
 @media (max-width: 768px) {
