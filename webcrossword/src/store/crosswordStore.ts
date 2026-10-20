@@ -53,6 +53,7 @@ interface CrosswordStore {
   revealedClues: Record<string, boolean>; // 答え表示時に未完成だったワード
   wordFirstInputAt: Record<string, number>; // ワードに最初に入力した時刻
   attemptsRecorded: boolean; // このパズルの完成を既に記録済みか
+  lastCheckedAt: number; // 手動「チェック」を押した時刻（進捗記録のトリガ）
 
   // 生成関連の状態
   isGenerating: boolean;
@@ -134,6 +135,7 @@ export const useCrosswordStore = create<CrosswordStore>()(
       revealedClues: {},
       wordFirstInputAt: {},
       attemptsRecorded: false,
+      lastCheckedAt: 0,
 
       // 生成関連の初期状態
       isGenerating: false,
@@ -331,8 +333,11 @@ export const useCrosswordStore = create<CrosswordStore>()(
           // 更新されてクリア時間が伸び続けるのを防ぐ）。
           endTime: isComplete ? (get().endTime ?? Date.now()) : null,
           ...timerFreeze,
-          // チェックボタン押下時のみ、間違ったワード数を既存のミス回数に累積加算する
-          ...(countMistakes ? { mistakes: get().mistakes + wordMistakes, wordMistakes: perWordMistakes } : {}),
+          // チェックボタン押下時のみ、間違ったワード数を既存のミス回数に累積加算し、
+          // 進捗記録のトリガとして lastCheckedAt を更新する
+          ...(countMistakes
+            ? { mistakes: get().mistakes + wordMistakes, wordMistakes: perWordMistakes, lastCheckedAt: Date.now() }
+            : {}),
           incorrectCells,
         })
 

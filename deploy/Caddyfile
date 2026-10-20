@@ -1,0 +1,28 @@
+# Caddy 設定（リバースプロキシ + 静的配信 + Basic認証）
+# SITE_ADDRESS:
+#   ローカル検証 → :80（http）
+#   本番(さくらVPS) → 付与された FQDN（例 tk2-xxx.vs.sakura.ne.jp）にすると自動HTTPS
+{$SITE_ADDRESS} {
+	# /api/* はバックエンド server(:12000) へ中継。
+	# handle_path は先頭の /api を取り除いて転送する（/api/progress → /progress）。
+	# SSE（生成進捗）をバッファせず流すため flush_interval -1。
+	handle_path /api/* {
+		reverse_proxy server:12000 {
+			flush_interval -1
+		}
+	}
+
+	# それ以外はフロント(SPA)を配信。未知パスは index.html にフォールバック。
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+
+	# 限定公開: Basic認証（合言葉）。全リクエストに適用され、生成APIも保護される。
+	# BASIC_HASH は bcrypt ハッシュ:
+	#   docker run --rm caddy caddy hash-password --plaintext 'あなたのパスワード'
+	basic_auth {
+		{$BASIC_USER} {$BASIC_HASH}
+	}
+}

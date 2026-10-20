@@ -1,0 +1,9 @@
+# ルートコンテキスト（server / caddy ビルド）で不要・巨大なものを除外
+**/target
+**/node_modules
+webcrossword/dist
+.git
+report-ba-thesis
+report-mid
+sandbox
+original

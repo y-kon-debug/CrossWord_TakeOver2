@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useCrosswordStore } from './crosswordStore';
-import { buildPlayRecord, clueKey } from '../utils/recordPlay';
+import { buildProgressRecord, clueKey } from '../utils/recordPlay';
 import type { Cell, CrosswordPuzzle } from '../types/crossword';
 
 // (0,0) で交差する ヨコ「データ」/ タテ「デンワ」の 3x3 パズルを作る。
@@ -59,17 +59,17 @@ describe('プレイ計測 → 記録の統合', () => {
     expect(store().wordFirstInputAt[clueKey('across', 1)]).toBeGreaterThan(0);
     expect(store().wordFirstInputAt[clueKey('down', 2)]).toBeGreaterThan(0);
 
-    // 記録を組み立てて検証
+    // 記録を組み立てて検証（完成＝全マス入力済みなので両ワードが候補になる）
     const s = store();
-    const rec = buildPlayRecord(s.puzzle!, {
+    const rec = buildProgressRecord(s.puzzle!, {
       wordMistakes: s.wordMistakes,
       additionalHintUsed: s.additionalHintUsed,
       revealedClues: s.revealedClues,
       wordFirstInputAt: s.wordFirstInputAt,
       completedAt: s.endTime ?? Date.now(),
     });
-    const across = rec.attempts.find((a) => a.conceptId.endsWith('across-1'))!;
-    const down = rec.attempts.find((a) => a.conceptId.endsWith('down-2'))!;
+    const across = rec.items.find((i) => i.input.conceptId.endsWith('across-1'))!.input;
+    const down = rec.items.find((i) => i.input.conceptId.endsWith('down-2'))!.input;
     expect(across.mistakeCount).toBe(0);
     expect(down.mistakeCount).toBe(1);
     expect(across.correct && down.correct).toBe(true);

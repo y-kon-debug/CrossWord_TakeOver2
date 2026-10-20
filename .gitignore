@@ -1,3 +1,6 @@
 /original/*.out
 /generator/*.out
 /target
+
+# デプロイ用の秘密情報（コミットしない）
+.env

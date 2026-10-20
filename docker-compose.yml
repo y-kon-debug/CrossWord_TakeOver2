@@ -1,0 +1,59 @@
+# クロスワードアプリ一式（フロント + バックエンド群）をまとめて起動する。
+#   docker compose up -d --build
+# 秘密情報と公開設定は同じ階層の .env（.env.example をコピーして作成）から読む。
+
+services:
+  # 英語用 POS サービス（英語パズル時のみ使用）
+  english_pos:
+    build:
+      context: ./english_pos_service
+    restart: unless-stopped
+
+  # 形態素解析（日本語）。辞書はイメージ同梱。
+  word_analyzer:
+    build:
+      context: ./word_analyzer
+    environment:
+      - PORT=3000
+      - DICT_PATH=/app/system.dic
+      - ENGLISH_SERVICE_URL=http://english_pos:8001
+    depends_on:
+      - english_pos
+    restart: unless-stopped
+
+  # 生成サーバ（OpenAI / Cloud Vision / R2 を利用）
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    env_file:
+      - .env
+    environment:
+      - PORT=12000
+      - WORD_ANALYZER_URL=http://word_analyzer:3000
+    depends_on:
+      - word_analyzer
+    restart: unless-stopped
+
+  # 玄関: HTTPS + 静的配信(フロント) + /api プロキシ + Basic認証
+  caddy:
+    build:
+      context: .
+      dockerfile: deploy/caddy.Dockerfile
+    environment:
+      - SITE_ADDRESS=${SITE_ADDRESS}
+      - BASIC_USER=${BASIC_USER}
+      - BASIC_HASH=${BASIC_HASH}
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - server
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

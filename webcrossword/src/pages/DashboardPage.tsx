@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLearningStore } from '../store/learningStore';
+import { COURSE_SIZE } from '../types/learning';
 import {
   buildMasteryTimeline,
   buildHeatmap,
@@ -44,13 +45,28 @@ function DashboardPage() {
     if (!loaded) void init();
   }, [loaded, init]);
 
+  // コースの回（第1〜15回）とその概念だけを対象にする
+  // （自由生成の残りがダッシュボードを汚さないように）。
+  const courseLectures = useMemo(
+    () => lectures.filter((l) => l.index >= 1 && l.index <= COURSE_SIZE),
+    [lectures],
+  );
+  const courseConcepts = useMemo(() => {
+    const ids = new Set(courseLectures.map((l) => l.id));
+    return concepts.filter((c) => ids.has(c.lectureId));
+  }, [courseLectures, concepts]);
+  const courseAttempts = useMemo(() => {
+    const ids = new Set(courseLectures.map((l) => l.id));
+    return attempts.filter((a) => ids.has(a.lectureId));
+  }, [courseLectures, attempts]);
+
   const timeline = useMemo(
-    () => buildMasteryTimeline(attempts, concepts),
-    [attempts, concepts],
+    () => buildMasteryTimeline(courseAttempts, courseConcepts),
+    [courseAttempts, courseConcepts],
   );
   const heatmap = useMemo(
-    () => buildHeatmap(lectures, concepts, masteryByConcept),
-    [lectures, concepts, masteryByConcept],
+    () => buildHeatmap(courseLectures, courseConcepts, masteryByConcept),
+    [courseLectures, courseConcepts, masteryByConcept],
   );
 
   const totalCounts: ZoneCounts =
@@ -182,7 +198,9 @@ function DashboardPage() {
       </main>
 
       <footer className="page-footer">
-        <Link to="/">ホームへ戻る</Link>
+        <Link to="/course">学習コース</Link>
+        {' | '}
+        <Link to="/">自由生成へ</Link>
       </footer>
     </div>
   );

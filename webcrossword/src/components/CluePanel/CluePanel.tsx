@@ -36,13 +36,33 @@ export const CluePanel: React.FC = () => {
     }
   }, [puzzle, currentCell, currentDirection, selectedClue, setSelectedClue])
 
-  // 選択されたヒントまでスクロール
+  // 選択されたヒントを「ヒントパネル内だけ」でスクロールして見せる。
+  // scrollIntoView はページ全体（window）までスクロールしてしまい、
+  // セルを選ぶたびに画面がヒント欄へ飛んでストレスになるため、
+  // 直近のスクロール可能な親要素の scrollTop だけを調整する。
   useEffect(() => {
-    if (selectedClueRef.current) {
-      selectedClueRef.current.scrollIntoView({
-        behavior: 'smooth',
-        block: 'nearest',
-      })
+    const el = selectedClueRef.current
+    if (!el) return
+
+    const getScrollParent = (node: HTMLElement | null): HTMLElement | null => {
+      let p = node?.parentElement ?? null
+      while (p) {
+        const oy = getComputedStyle(p).overflowY
+        if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) return p
+        p = p.parentElement
+      }
+      return null
+    }
+
+    const container = getScrollParent(el)
+    if (!container) return // スクロール可能な親が無ければ何もしない（ページは動かさない）
+
+    const cRect = container.getBoundingClientRect()
+    const eRect = el.getBoundingClientRect()
+    if (eRect.top < cRect.top) {
+      container.scrollTop -= cRect.top - eRect.top
+    } else if (eRect.bottom > cRect.bottom) {
+      container.scrollTop += eRect.bottom - cRect.bottom
     }
   }, [selectedClue])
 

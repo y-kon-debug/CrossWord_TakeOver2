@@ -20,8 +20,11 @@ export interface Lecture {
   id: string; // "lec-01" .. "lec-15"
   index: number; // 1..15
   title: string;
-  puzzleId: string; // 対応する CrosswordPuzzle.id
+  puzzleId: string | null; // 対応する CrosswordPuzzle.id（未生成なら null）
 }
+
+/** コースの回数（固定）。 */
+export const COURSE_SIZE = 15;
 
 /** 概念（=クロスワードの1ワード）。学習到達度の最小単位。 */
 export interface Concept {

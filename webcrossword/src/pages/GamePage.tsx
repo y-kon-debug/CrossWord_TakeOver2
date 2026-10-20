@@ -1,8 +1,8 @@
 import { useParams, useNavigate } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useCrosswordStore } from '../store/crosswordStore'
 import { useLearningStore } from '../store/learningStore'
-import { buildPlayRecord } from '../utils/recordPlay'
+import { buildProgressRecord } from '../utils/recordPlay'
 import { CrosswordGrid } from '../components/CrosswordGrid/CrosswordGrid'
 import { CluePanel } from '../components/CluePanel/CluePanel'
 import { GameControls } from '../components/GameControls/GameControls'
@@ -19,13 +19,17 @@ function GamePage() {
   const navigate = useNavigate()
   // 追加savedPuzzles,
   const { puzzle, savedPuzzles, setPuzzle, loadProgress, isCompleted, mistakes, settings, clearGenerationState, startTimer, pauseTimer } = useCrosswordStore()
+  const lastCheckedAt = useCrosswordStore((s) => s.lastCheckedAt)
   const [elapsedTime, setElapsedTime] = useState(0)
 
-  // 学習到達度ストア（完成時に Attempt を記録する）
-  const learningLoaded = useLearningStore((s) => s.loaded)
-  const initLearning = useLearningStore((s) => s.init)
+  // 学習到達度ストア（解答実績を Attempt として記録する）
+  const ensureLoaded = useLearningStore((s) => s.ensureLoaded)
   const registerPlayedPuzzle = useLearningStore((s) => s.registerPlayedPuzzle)
+  const ensureConcepts = useLearningStore((s) => s.ensureConcepts)
   const recordAttempt = useLearningStore((s) => s.recordAttempt)
+
+  // 同一内容の重複記録を防ぐ signature 集合（パズルが変わったらリセット）。
+  const recordedSigRef = useRef<Set<string>>(new Set())
 
   // ホーム画面に戻る処理（生成状態をリセット）
   const handleBackToHome = () => {
@@ -99,34 +103,64 @@ navigate('/')
     }
   }, [puzzle?.id, isCompleted, startTimer, pauseTimer])
 
-  // 学習到達度ストアを読み込む（永続化データの上書きを防ぐため記録前に必須）
-  useEffect(() => {
-    if (!learningLoaded) void initLearning()
-  }, [learningLoaded, initLearning])
-
-  // パズル完成時に、各ワードの解答実績を Attempt として記録する。
-  // 二重記録は store.attemptsRecorded で防ぐ。学習ストアの読み込み完了を待つ。
-  useEffect(() => {
-    if (!isCompleted || !learningLoaded) return
+  // 現在の盤面から「全マス入力済みのワード」を Attempt として記録する。
+  // 全問正解でなくても“やってあるところ”をダッシュボードに反映するのが狙い。
+  // 同一内容は signature で重複排除し、何度トリガされても二重記録しない。
+  // 重要: 回の照合より前に ensureLoaded で学習データの読み込みを保証する
+  // （割り当て済みの回を取りこぼして別番号の回が作られるのを防ぐ）。
+  const recordProgress = useCallback(async () => {
     const st = useCrosswordStore.getState()
-    if (st.attemptsRecorded || !st.puzzle) return
-
-    st.markAttemptsRecorded()
-    const record = buildPlayRecord(st.puzzle, {
+    if (!st.puzzle) return
+    const currentPuzzle = st.puzzle
+    const instr = {
       wordMistakes: st.wordMistakes,
       additionalHintUsed: st.additionalHintUsed,
       revealedClues: st.revealedClues,
       wordFirstInputAt: st.wordFirstInputAt,
-      completedAt: st.endTime ?? Date.now(),
-    })
+      completedAt: Date.now(),
+    }
 
-    void (async () => {
+    await ensureLoaded()
+    const lecture = useLearningStore.getState().getLectureByPuzzleId(currentPuzzle.id)
+    const record = buildProgressRecord(currentPuzzle, instr, lecture?.id)
+    if (record.items.length === 0) return
+
+    if (lecture) {
+      await ensureConcepts(record.concepts)
+    } else {
       await registerPlayedPuzzle(record.puzzleId, record.lectureTitle, record.concepts)
-      for (const a of record.attempts) {
-        await recordAttempt(a)
-      }
-    })()
-  }, [isCompleted, learningLoaded, registerPlayedPuzzle, recordAttempt])
+    }
+
+    // 未記録の内容だけを記録（先に集合へ入れて同時トリガの二重記録も防ぐ）。
+    const seen = recordedSigRef.current
+    const fresh = record.items.filter((it) => !seen.has(it.signature))
+    fresh.forEach((it) => seen.add(it.signature))
+    for (const it of fresh) {
+      await recordAttempt(it.input)
+    }
+  }, [ensureLoaded, ensureConcepts, registerPlayedPuzzle, recordAttempt])
+
+  // パズルが変わったら重複排除の記録をリセット
+  useEffect(() => {
+    recordedSigRef.current = new Set()
+  }, [puzzle?.id])
+
+  // トリガ: 手動チェック時
+  useEffect(() => {
+    if (lastCheckedAt) void recordProgress()
+  }, [lastCheckedAt, recordProgress])
+
+  // トリガ: 完成時
+  useEffect(() => {
+    if (isCompleted) void recordProgress()
+  }, [isCompleted, recordProgress])
+
+  // トリガ: 画面を離れるとき（途中でも“やってあるところ”を保存）
+  useEffect(() => {
+    return () => {
+      void recordProgress()
+    }
+  }, [recordProgress])
 
   const formatTime = (seconds: number): string => {
     const mins = Math.floor(seconds / 60)

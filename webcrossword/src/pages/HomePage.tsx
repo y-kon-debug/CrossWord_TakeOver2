@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useCrosswordStore } from '../store/crosswordStore'
+import { useLearningStore, courseLectureId } from '../store/learningStore'
+import { conceptsFromPuzzle } from '../utils/recordPlay'
 import { FileUpload } from '../components/FileUpload/FileUpload'
 import { UrlInput } from '../components/UrlInput/UrlInput'
 import { validateInput, APIError } from '../services/api'
@@ -8,6 +10,10 @@ import '../styles/HomePage.css'
 
 function HomePage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  // ?lecture=N が付いていれば「第N回のパズルを作成」モード
+  const lectureParam = searchParams.get('lecture')
+  const targetLecture = lectureParam ? parseInt(lectureParam, 10) : null
   const {
     savedPuzzles,
     isGenerating,
@@ -17,6 +23,11 @@ function HomePage() {
     generatePuzzle,
     clearGenerationState,
   } = useCrosswordStore()
+
+  // 回への割り当て系アクションは内部で読み込み完了を保証する（ensureLoaded）ので
+  // ここで別途 init を走らせない（投げっぱなし init が割り当てを上書きする競合を防ぐ）。
+  const ensureCourse = useLearningStore((s) => s.ensureCourse)
+  const assignPuzzleToLecture = useLearningStore((s) => s.assignPuzzleToLecture)
 
   const [urls, setUrls] = useState<string[]>([''])
   const [files, setFiles] = useState<File[]>([])
@@ -62,7 +73,22 @@ function HomePage() {
 
     try {
       const filteredUrls = urls.filter(url => url.trim())
-      await generatePuzzle(filteredUrls, files, language, difficulty)
+      const puzzleId = await generatePuzzle(filteredUrls, files, language, difficulty)
+
+      // 第N回向けの生成なら、その回にパズルを割り当てて概念を登録する。
+      if (targetLecture != null) {
+        const st = useCrosswordStore.getState()
+        const puzzle = st.savedPuzzles[puzzleId] ?? st.puzzle
+        if (puzzle) {
+          await ensureCourse()
+          const lecId = courseLectureId(targetLecture)
+          await assignPuzzleToLecture(
+            targetLecture,
+            puzzleId,
+            conceptsFromPuzzle(puzzle, lecId),
+          )
+        }
+      }
     } catch (error) {
       console.error('生成エラー:', error)
       if (!(error instanceof APIError)) {
@@ -74,8 +100,12 @@ function HomePage() {
   return (
     <div className="page-container">
       <header className="page-header">
-        <h1>クロスワード生成</h1>
-        <p>ウェブサイトやPDFからクロスワードパズルを作成します</p>
+        <h1>{targetLecture != null ? `第${targetLecture}回のパズルを作成` : 'クロスワード生成'}</h1>
+        <p>
+          {targetLecture != null
+            ? '講義資料（PDF・URL）から、この回のクロスワードを生成します'
+            : 'ウェブサイトやPDFからクロスワードパズルを作成します'}
+        </p>
       </header>
 
       <main className="main-content">
@@ -241,9 +271,11 @@ function HomePage() {
       {/* 生成中・生成完了の遷移中はナビゲーションを隠す（完成すると自動でパズル画面へ移るため） */}
       {!isGenerating && generationProgress !== 100 && (
         <footer className="page-footer">
-          <a href="/settings">設定</a>
+          <a href="/course">学習コース</a>
           {' | '}
           <a href="/dashboard">学習到達度ダッシュボード</a>
+          {' | '}
+          <a href="/settings">設定</a>
         </footer>
       )}
     </div>

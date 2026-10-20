@@ -1,0 +1,113 @@
+/* コースホーム: 15回のカードグリッド。色トークンは Dashboard.css の .dashboard 配下を利用。 */
+.course-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.course-card {
+  background: var(--viz-surface);
+  border: 1px solid var(--viz-border);
+  border-radius: 12px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.course-card__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.course-card__index {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--zone-known);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.course-card__title {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0.35rem 0.4rem;
+  color: var(--viz-ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.course-card__title:hover {
+  border-color: var(--viz-border);
+}
+.course-card__title:focus {
+  outline: none;
+  border-color: var(--zone-known);
+  background: var(--viz-surface);
+}
+
+.course-card__status {
+  min-height: 18px;
+}
+.course-card__badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  color: var(--viz-muted);
+  border: 1px dashed var(--viz-border);
+  border-radius: 999px;
+  padding: 0.1rem 0.6rem;
+}
+
+.coursebar {
+  display: flex;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--viz-grid);
+}
+.coursebar__seg {
+  min-width: 3px;
+}
+.coursebar--empty {
+  align-items: center;
+  font-size: 0.72rem;
+  color: var(--viz-muted);
+  background: transparent;
+  height: auto;
+}
+
+.course-card__actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+.course-btn {
+  flex: 1;
+  border: none;
+  border-radius: 8px;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.course-btn--primary {
+  background: var(--zone-known);
+  color: #fff;
+}
+.course-btn--ghost {
+  background: transparent;
+  color: var(--viz-ink-2);
+  border: 1px solid var(--viz-border);
+}
+
+@media (max-width: 480px) {
+  .course-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}

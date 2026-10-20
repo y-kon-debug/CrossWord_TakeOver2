@@ -4,6 +4,7 @@ import HomePage from './pages/HomePage'
 import GamePage from './pages/GamePage'
 import SettingsPage from './pages/SettingsPage'
 import DashboardPage from './pages/DashboardPage'
+import CourseHomePage from './pages/CourseHomePage'
 import { useCrosswordStore } from './store/crosswordStore'
 import './styles/App.css'
 import './styles/theme.css'
@@ -23,6 +24,7 @@ function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/game/:puzzleId" element={<GamePage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/course" element={<CourseHomePage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
         </Routes>
       </div>
