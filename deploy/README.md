@@ -35,22 +35,53 @@ cp .env.example .env
   docker run --rm caddy caddy hash-password --plaintext 'あなたのパスワード'
   ```
 
-## 2. ローカルで起動して検証
+## 2. 公開方法を選ぶ（3通り）
 
+ベースの `docker-compose.yml` は**ホストのポートを一切公開しません**。
+公開方法を用途別オーバーライドで選びます（共有VPSでもポートを奪いません）。
+
+### A. クイックトンネル（★ポート開放不要・アカウント不要・最速）
 ```sh
-docker compose up -d --build
+docker compose -f docker-compose.yml -f docker-compose.quicktunnel.yml up -d --build
+# 公開URL（使い捨て）をログで確認:
+docker compose -f docker-compose.yml -f docker-compose.quicktunnel.yml logs -f cloudflared
+#  → https://xxxx.trycloudflare.com が表示される
 ```
-- ブラウザで `http://localhost`（Basic認証のID/パスを入力）→ 生成を試す。
-- ログ: `docker compose logs -f server`（生成時のエラーはここ）。
-- 停止: `docker compose down`
+イベント/検証に最適。URLは起動のたびに変わる。
 
-## 3. さくらVPS に載せる
+### B. 名前付きトンネル（★ポート開放不要・安定URL/独自ドメイン）
+1. Cloudflare Zero Trust → Networks → Tunnels → Create tunnel（Cloudflared型）
+2. 発行トークンを `.env` の `CLOUDFLARE_TUNNEL_TOKEN` に設定
+3. Public hostname を追加し Service を `HTTP` / `caddy:80` に設定
+```sh
+docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d --build
+```
+
+### C. ポート開放（自前HTTPS。80/443を受信許可できる場合のみ）
+`.env` の `SITE_ADDRESS` を公開FQDNにしてから:
+```sh
+docker compose -f docker-compose.yml -f docker-compose.ports.yml up -d --build
+```
+
+### 共通
+- アクセスは Basic 認証（`BASIC_USER` / パスワード）。
+- ログ: `docker compose -f docker-compose.yml -f <選んだファイル> logs -f server`
+- 停止: `docker compose -f docker-compose.yml -f <選んだファイル> down`
+- ローカル検証だけなら A が手軽（トンネルURLでも localhost でもなく、まず動作確認したいなら C を SITE_ADDRESS=:80 で使い `http://localhost` でも可）。
+
+## 3. VPS（さくらVPS等）に載せる
 
 1. VPS に Docker / docker compose をインストール
-2. このリポジトリを配置し、`.env` を作成（`SITE_ADDRESS=<VPSのFQDN>`）
-3. さくらの**パケットフィルタ**と**OSのファイアウォール**で **80 / 443** を開放
-4. `docker compose up -d --build`
-5. `https://<FQDN>/` にアクセス（Caddy が証明書を自動取得）
+2. `git clone -b redesign <repo>` し、`.env` を作成
+3. 公開方法を選ぶ:
+   - **ポート開放できない／共有機で他者に影響させたくない → トンネル（推奨）**
+     - クイック: `docker compose -f docker-compose.yml -f docker-compose.quicktunnel.yml up -d --build`
+     - 安定URL: `.env` に `CLOUDFLARE_TUNNEL_TOKEN` を入れて
+       `docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d --build`
+     - ※トンネルは**受信ポート開放が不要**。さくらのパケットフィルタ設定も不要。
+   - **自前HTTPSにしたい（80/443を開放できる）場合のみ** → パケットフィルタ＋OSで 80/443 を開放し、
+     `SITE_ADDRESS=<FQDN>` にして
+     `docker compose -f docker-compose.yml -f docker-compose.ports.yml up -d --build`
 
 ## 4. 公開前チェック
 

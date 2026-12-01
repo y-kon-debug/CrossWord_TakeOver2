@@ -8,7 +8,7 @@ import {
 } from './r2Upload'
 
 // API設定
-const API_BASE_URL = (import.meta as any).env.VITE_API_BASE_URL || 'http://localhost:12000'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:12000'
 const API_TIMEOUT = 600000 // 10分（クロスワード生成は時間がかかる可能性があるため）
 
 // APIレスポンス型
@@ -35,9 +35,9 @@ export interface R2CrosswordRequest {
 // APIエラー型
 export class APIError extends Error {
   public readonly status: number
-  public readonly response?: any
+  public readonly response?: unknown
 
-  constructor(message: string, status: number, response?: any) {
+  constructor(message: string, status: number, response?: unknown) {
     super(message)
     this.name = 'APIError'
     this.status = status

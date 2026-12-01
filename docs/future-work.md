@@ -6,6 +6,8 @@
 
 ### クロスワードプレイ画面のカーソルやハイライトが黒マスを貫通する
 
+> **修正済み（2026-12）**: ハイライトは黒マスで区切られた「今の語」の範囲だけに、入力・削除時のカーソル移動も語の中だけに限定した（`webcrossword/src/components/CrosswordGrid/CrosswordGrid.tsx`）。あわせて、空マスでBackspaceを押しても前の文字が消えない不具合も修正。以下は当時の記録。
+
 下の画像の通り。
 
 ![](./assets/bug_crossword_board.png)

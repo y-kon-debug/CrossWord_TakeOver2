@@ -1,0 +1,35 @@
+# 手動起動して Cloudflare Tunnel で公開する用の Caddy 設定（Docker不要）。
+# これ1つで「フロント配信 + /api プロキシ + Basic認証」をこなす。
+#
+# 前提:
+#   - server(:12000) と word_analyzer(:3000) を起動済みにしておく（いつもの手動起動）
+#   - フロントを VITE_API_BASE_URL=/api でビルドして webcrossword/dist を作っておく
+#
+# 起動（リポジトリのルートで実行。./webcrossword/dist を参照するため）:
+#   caddy run --config deploy/Caddyfile.local --adapter caddyfile
+#   環境変数 BASIC_USER / BASIC_HASH を事前に設定しておくこと。
+#
+# ローカルの 8787 で待ち受け、HTTPS は Cloudflare Tunnel 側が付与する。
+:8787 {
+	# /api/* → バックエンド server。先頭の /api を除いて転送（/api/progress → /progress）。
+	# SSE（生成進捗）をバッファしないよう flush_interval -1。
+	handle_path /api/* {
+		reverse_proxy localhost:12000 {
+			flush_interval -1
+		}
+	}
+
+	# それ以外はビルド済みフロントを配信（SPAなので index.html にフォールバック）
+	handle {
+		root * ./webcrossword/dist
+		try_files {path} /index.html
+		file_server
+	}
+
+	# 限定公開: Basic認証（合言葉）。全体に適用＝生成APIも保護される。
+	# ハッシュ生成: caddy hash-password --plaintext 'あなたのパスワード'
+	# 古い Caddy では basic_auth ではなく basicauth と書く。
+	basic_auth {
+		{$BASIC_USER} {$BASIC_HASH}
+	}
+}

@@ -1,0 +1,23 @@
+# 公開方法: Cloudflare 名前付きトンネル（★ポート開放不要・安定URL/独自ドメイン）
+# 使い方: docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d --build
+#
+# 事前準備（Cloudflare Zero Trust ダッシュボード）:
+#   1. Networks → Tunnels → Create a tunnel（Cloudflared型）
+#   2. 発行された「トークン」を .env の CLOUDFLARE_TUNNEL_TOKEN に設定
+#   3. Public hostname を1つ追加し、Service を「HTTP」「caddy:80」に設定
+#      （公開したいホスト名＝自分のドメイン or 割当のサブドメイン）
+#
+# 特徴:
+#   - cloudflared が「外向き」接続を張るだけで、ホストの受信ポートは開けない。
+#   - URL が安定する（再起動で変わらない）。恒常運用向き。
+#   - HTTPS は Cloudflare 側が付与するので SITE_ADDRESS=:80 のままでよい。
+#   - Caddy の Basic 認証はそのまま有効。
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - caddy
+    restart: unless-stopped

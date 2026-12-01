@@ -1,0 +1,18 @@
+# 公開方法: Cloudflare クイックトンネル（★ポート開放不要・アカウント不要・最速）
+# 使い方: docker compose -f docker-compose.yml -f docker-compose.quicktunnel.yml up -d --build
+#   起動後、公開URLはログに出る:
+#     docker compose -f docker-compose.yml -f docker-compose.quicktunnel.yml logs -f cloudflared
+#   → https://xxxx-xxxx.trycloudflare.com のような一時URLが表示される。
+#
+# 特徴:
+#   - cloudflared が「外向き」接続を張るだけなので、ホストの受信ポートを一切開けない。
+#   - URL は起動のたびに変わる（使い捨て）。イベント/検証向き。
+#   - HTTPS は Cloudflare 側が付与するので SITE_ADDRESS=:80 のままでよい。
+#   - Caddy の Basic 認証はそのまま有効（生成APIも保護される）。
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --url http://caddy:80
+    depends_on:
+      - caddy
+    restart: unless-stopped

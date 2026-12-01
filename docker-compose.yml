@@ -35,7 +35,12 @@ services:
       - word_analyzer
     restart: unless-stopped
 
-  # 玄関: HTTPS + 静的配信(フロント) + /api プロキシ + Basic認証
+  # 玄関: 静的配信(フロント) + /api プロキシ + Basic認証
+  # ★公開方法（ホストへの露出）はこのベースには書かず、用途別のオーバーライドで選ぶ:
+  #   - ポート開放する    → docker-compose.ports.yml（caddyの80/443をホスト公開）
+  #   - クイックトンネル    → docker-compose.quicktunnel.yml（即席の公開URL・アカウント不要）
+  #   - 名前付きトンネル    → docker-compose.tunnel.yml（安定URL・Cloudflareのトークン必要）
+  # こうすることで共有VPSでもホストのポートを一切奪わずに公開できる。
   caddy:
     build:
       context: .
@@ -44,9 +49,6 @@ services:
       - SITE_ADDRESS=${SITE_ADDRESS}
       - BASIC_USER=${BASIC_USER}
       - BASIC_HASH=${BASIC_HASH}
-    ports:
-      - "80:80"
-      - "443:443"
     depends_on:
       - server
     volumes:

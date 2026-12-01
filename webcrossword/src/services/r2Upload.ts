@@ -1,7 +1,7 @@
 import type { ProgressCallback } from './api'
 
 // API設定
-const API_BASE_URL = (import.meta as any).env.VITE_API_BASE_URL || 'http://localhost:12000'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:12000'
 const MAX_RETRY_ATTEMPTS = 3
 const INITIAL_RETRY_DELAY = 1000 // 1秒
 
@@ -246,7 +246,7 @@ export async function uploadAllFilesToR2(
       await uploadFileToR2(
         file,
         uploadUrl.upload_url,
-        (progress, _stage) => {
+        (progress) => {
           fileProgresses[index] = progress
           updateOverallProgress()
         },

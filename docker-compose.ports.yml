@@ -1,0 +1,9 @@
+# 公開方法: ホストのポート開放（80/443 を直接公開）
+# 使い方: docker compose -f docker-compose.yml -f docker-compose.ports.yml up -d --build
+# 前提: VM/VPS で 80・443 の受信が許可されていること（共有機では要注意）。
+#       この場合 SITE_ADDRESS を FQDN にすると Caddy が自動HTTPSを取得する。
+services:
+  caddy:
+    ports:
+      - "80:80"
+      - "443:443"

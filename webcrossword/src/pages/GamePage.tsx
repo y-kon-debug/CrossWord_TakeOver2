@@ -80,13 +80,15 @@ navigate('/')
 
 
       
-  }, [puzzleId, navigate, puzzle, setPuzzle, loadProgress])
+  }, [puzzleId, navigate, puzzle, savedPuzzles, setPuzzle, loadProgress, clearGenerationState])
 
   // タイマー: パズル画面を開いている間だけ進める。
   // マウントで計測開始、アンマウント（画面を離れる）で停止・確定する。
   // 経過時間 = 確定済み(accumulatedTime) + 計測中の分。完成後は自動で止まる。
+  // 依存は puzzle 全体ではなく id だけにする（入力のたびにタイマーを再始動しないため）。
+  const activePuzzleId = puzzle?.id
   useEffect(() => {
-    if (!puzzle) return
+    if (!activePuzzleId) return
 
     // 完成済みのパズルを開き直したときは計測を再開しない
     if (!isCompleted) startTimer()
@@ -101,7 +103,7 @@ navigate('/')
       clearInterval(interval)
       pauseTimer()
     }
-  }, [puzzle?.id, isCompleted, startTimer, pauseTimer])
+  }, [activePuzzleId, isCompleted, startTimer, pauseTimer])
 
   // 現在の盤面から「全マス入力済みのワード」を Attempt として記録する。
   // 全問正解でなくても“やってあるところ”をダッシュボードに反映するのが狙い。
