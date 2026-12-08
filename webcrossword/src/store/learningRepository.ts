@@ -27,12 +27,6 @@ export interface LearningRepository {
   clear(): Promise<void>;
 }
 
-const KEYS = {
-  lectures: 'learning:lectures',
-  concepts: 'learning:concepts',
-  attempts: 'learning:attempts',
-} as const;
-
 function readJSON<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
@@ -46,32 +40,50 @@ function writeJSON(key: string, value: unknown): void {
   localStorage.setItem(key, JSON.stringify(value));
 }
 
-/** localStorage 実装（フェーズ1）。 */
-export const localStorageRepository: LearningRepository = {
-  async loadLectures() {
-    return readJSON<Lecture[]>(KEYS.lectures, []);
-  },
-  async saveLectures(lectures) {
-    writeJSON(KEYS.lectures, lectures);
-  },
-  async loadConcepts() {
-    return readJSON<Concept[]>(KEYS.concepts, []);
-  },
-  async saveConcepts(concepts) {
-    writeJSON(KEYS.concepts, concepts);
-  },
-  async loadAttempts() {
-    const list = readJSON<Attempt[]>(KEYS.attempts, []);
-    return [...list].sort((a, b) => a.timestamp - b.timestamp);
-  },
-  async appendAttempt(attempt) {
-    const list = readJSON<Attempt[]>(KEYS.attempts, []);
-    list.push(attempt);
-    writeJSON(KEYS.attempts, list);
-  },
-  async clear() {
-    localStorage.removeItem(KEYS.lectures);
-    localStorage.removeItem(KEYS.concepts);
-    localStorage.removeItem(KEYS.attempts);
-  },
-};
+/**
+ * localStorage 実装（フェーズ1）。
+ * prefix ごとに保存場所を分けるので、同じ端末を複数の参加者が使っても
+ * 学習データが混ざらない（参加者IDごとに `learning:<ID>` を使う）。
+ */
+export function createLocalStorageRepository(prefix: string): LearningRepository {
+  const KEYS = {
+    lectures: `${prefix}:lectures`,
+    concepts: `${prefix}:concepts`,
+    attempts: `${prefix}:attempts`,
+  } as const;
+
+  return {
+    async loadLectures() {
+      return readJSON<Lecture[]>(KEYS.lectures, []);
+    },
+    async saveLectures(lectures) {
+      writeJSON(KEYS.lectures, lectures);
+    },
+    async loadConcepts() {
+      return readJSON<Concept[]>(KEYS.concepts, []);
+    },
+    async saveConcepts(concepts) {
+      writeJSON(KEYS.concepts, concepts);
+    },
+    async loadAttempts() {
+      const list = readJSON<Attempt[]>(KEYS.attempts, []);
+      return [...list].sort((a, b) => a.timestamp - b.timestamp);
+    },
+    async appendAttempt(attempt) {
+      const list = readJSON<Attempt[]>(KEYS.attempts, []);
+      list.push(attempt);
+      writeJSON(KEYS.attempts, list);
+    },
+    async clear() {
+      localStorage.removeItem(KEYS.lectures);
+      localStorage.removeItem(KEYS.concepts);
+      localStorage.removeItem(KEYS.attempts);
+    },
+  };
+}
+
+/** 参加者IDごとの保存場所の接頭辞。 */
+export const participantPrefix = (participantId: string) => `learning:${participantId}`;
+
+/** 参加者IDを入れる前（既定）の保存場所。従来の `learning:*` と同じキー。 */
+export const localStorageRepository: LearningRepository = createLocalStorageRepository('learning');

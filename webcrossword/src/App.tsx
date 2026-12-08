@@ -6,6 +6,7 @@ import SettingsPage from './pages/SettingsPage'
 import DashboardPage from './pages/DashboardPage'
 import CourseHomePage from './pages/CourseHomePage'
 import { useCrosswordStore } from './store/crosswordStore'
+import { ParticipantGate } from './components/ParticipantGate/ParticipantGate'
 import './styles/App.css'
 import './styles/theme.css'
 
@@ -20,13 +21,16 @@ function App() {
   return (
     <Router>
       <div className="app">
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/game/:puzzleId" element={<GamePage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/course" element={<CourseHomePage />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
-        </Routes>
+        {/* 参加者IDが決まるまでは入力画面だけを出し、決まったらその人のデータで本体を表示 */}
+        <ParticipantGate>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/game/:puzzleId" element={<GamePage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/course" element={<CourseHomePage />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
+          </Routes>
+        </ParticipantGate>
       </div>
     </Router>
   )

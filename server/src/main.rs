@@ -6,6 +6,7 @@ use tokio::sync::RwLock;
 use crate::handlers::crossword::{generate_crossword_r2_handler, AppState};
 use crate::handlers::r2_handler::{generate_upload_urls_handler, r2_health_check_handler};
 use crate::handlers::sse::progress_stream;
+use crate::handlers::log::log_attempts_handler;
 use crate::models::progress::ProgressSessions;
 
 mod models;
@@ -43,6 +44,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync + 'static>
         .route("/r2/health", get(r2_health_check_handler))
         // SSE progress tracking
         .route("/progress", get(progress_stream))
+        // 評価用の解答ログ（CSVに追記）
+        .route("/log/attempts", post(log_attempts_handler))
         .layer(CorsLayer::permissive())
         .layer(DefaultBodyLimit::disable())
         .with_state(app_state);

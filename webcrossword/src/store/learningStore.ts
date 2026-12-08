@@ -24,6 +24,8 @@ const pad2 = (n: number) => String(n).padStart(2, '0');
 export const courseLectureId = (index: number) => `lec-${pad2(index)}`;
 import {
   localStorageRepository,
+  createLocalStorageRepository,
+  participantPrefix,
   type LearningRepository,
 } from './learningRepository';
 
@@ -44,8 +46,17 @@ interface LearningStore {
 
   loaded: boolean;
 
+  /** 記録に付ける学習者ID（参加者ID。未設定時は "local"）。 */
+  userId: string;
+
   // 差し替え可能な永続化層
   repository: LearningRepository;
+
+  /**
+   * 参加者を切り替える。その参加者専用の保存場所に切り替えて読み込み直すので、
+   * 同じ端末を複数人で使っても学習データが混ざらない。
+   */
+  switchParticipant: (participantId: string) => Promise<void>;
 
   // --- アクション ---
   /** 永続化層から全データを読み込み、mastery を再計算する。 */
@@ -119,7 +130,22 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   attempts: [],
   masteryByConcept: {},
   loaded: false,
+  userId: LOCAL_USER_ID,
   repository: localStorageRepository,
+
+  switchParticipant: async (participantId) => {
+    loadPromise = null;
+    set({
+      userId: participantId,
+      repository: createLocalStorageRepository(participantPrefix(participantId)),
+      lectures: [],
+      concepts: [],
+      attempts: [],
+      masteryByConcept: {},
+      loaded: false,
+    });
+    await get().ensureLoaded();
+  },
 
   init: async (repository) => {
     const repo = repository ?? get().repository;
@@ -247,7 +273,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
     await get().ensureLoaded();
     const attempt: Attempt = {
       id: newId(),
-      userId: input.userId ?? LOCAL_USER_ID,
+      userId: input.userId ?? get().userId,
       timestamp: input.timestamp ?? Date.now(),
       conceptId: input.conceptId,
       lectureId: input.lectureId,

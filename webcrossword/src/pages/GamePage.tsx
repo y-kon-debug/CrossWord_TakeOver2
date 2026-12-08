@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useCrosswordStore } from '../store/crosswordStore'
 import { useLearningStore } from '../store/learningStore'
 import { buildProgressRecord } from '../utils/recordPlay'
+import { queueAttemptLogs } from '../services/logClient'
 import { CrosswordGrid } from '../components/CrosswordGrid/CrosswordGrid'
 import { CluePanel } from '../components/CluePanel/CluePanel'
 import { GameControls } from '../components/GameControls/GameControls'
@@ -139,6 +140,34 @@ navigate('/')
     fresh.forEach((it) => seen.add(it.signature))
     for (const it of fresh) {
       await recordAttempt(it.input)
+    }
+
+    // 評価用ログ（CSV）にも送る。判定は今回の記録を反映した後の値。
+    if (fresh.length > 0) {
+      const ls = useLearningStore.getState()
+      const termById = new Map(record.concepts.map((c) => [c.id, c.term]))
+      queueAttemptLogs(
+        fresh.map(({ input }) => {
+          const m = ls.masteryByConcept[input.conceptId]
+          return {
+            participantId: ls.userId,
+            clientTimestamp: input.timestamp,
+            lectureId: input.lectureId,
+            lectureTitle: lecture?.title ?? record.lectureTitle,
+            puzzleId: record.puzzleId,
+            difficulty: currentPuzzle.difficulty,
+            conceptId: input.conceptId,
+            term: termById.get(input.conceptId) ?? '',
+            correct: input.correct,
+            mistakeCount: input.mistakeCount,
+            usedAdditionalHint: input.usedAdditionalHint,
+            revealedAnswer: input.revealedAnswer,
+            solveTimeMs: input.solveTimeMs,
+            mastery: m?.mastery,
+            zone: m?.zone,
+          }
+        }),
+      )
     }
   }, [ensureLoaded, ensureConcepts, registerPlayedPuzzle, recordAttempt])
 

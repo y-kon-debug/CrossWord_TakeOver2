@@ -73,6 +73,10 @@
 }
 
 /* 設定 */
+:root[data-theme='dark'] .participant-gate__card {
+  background: #1e1e1e;
+}
+
 :root[data-theme='dark'] .settings-group {
   background: #1e1e1e;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
