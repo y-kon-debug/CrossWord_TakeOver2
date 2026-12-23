@@ -146,56 +146,6 @@
   outline-offset: 2px;
 }
 
-/* ダークテーマ対応 */
-@media (prefers-color-scheme: dark) {
-  .additional-hint-dialog {
-    background: #2d2d2d;
-    color: #e0e0e0;
-  }
-
-  .dialog-header {
-    border-bottom-color: #555;
-  }
-
-  .dialog-title {
-    color: #e0e0e0;
-  }
-
-  .close-button {
-    color: #bbb;
-  }
-
-  .close-button:hover {
-    background-color: #404040;
-    color: #e0e0e0;
-  }
-
-  .original-clue {
-    background-color: #3d3d3d;
-    border-left-color: #888;
-  }
-
-  .original-clue-label {
-    color: #bbb;
-  }
-
-  .original-clue-text {
-    color: #e0e0e0;
-  }
-
-  .dialog-footer {
-    border-top-color: #555;
-  }
-
-  .close-footer-button {
-    background-color: #1976d2;
-  }
-
-  .close-footer-button:hover {
-    background-color: #1565c0;
-  }
-}
-
 /* レスポンシブ対応 */
 @media (max-width: 768px) {
   .additional-hint-dialog-backdrop {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildProgressRecord, clueKey, lectureIdForPuzzle } from './recordPlay';
+import { buildProgressRecord, clueKey, conceptIdFor, lectureIdForPuzzle } from './recordPlay';
 import type { PlayInstrumentation } from './recordPlay';
 import type { Cell, CrosswordPuzzle } from '../types/crossword';
 import { scoreAttempt } from './mastery';
@@ -49,18 +49,18 @@ describe('buildProgressRecord', () => {
     // ヨコだけ全部入力、タテは未入力（(0,0)のみ共有で埋まる）
     const rec = buildProgressRecord(makePuzzle(['デ', 'ー', 'タ']), emptyInstr(1000));
     expect(rec.lectureId).toBe(lectureIdForPuzzle('p1'));
-    const ids = rec.items.map((i) => i.input.conceptId);
-    expect(ids.some((id) => id.endsWith('across-1'))).toBe(true);
+    const keys = rec.items.map((i) => i.clueKey);
+    expect(keys).toContain(clueKey('across', 1));
     // タテは (0,1),(0,2) が未入力なので記録されない
-    expect(ids.some((id) => id.endsWith('down-2'))).toBe(false);
+    expect(keys).not.toContain(clueKey('down', 2));
   });
 
   it('正しく埋めたワードは correct=true、間違いは correct=false', () => {
     const ok = buildProgressRecord(makePuzzle(['デ', 'ー', 'タ']), emptyInstr(1000));
-    expect(ok.items.find((i) => i.input.conceptId.endsWith('across-1'))!.input.correct).toBe(true);
+    expect(ok.items.find((i) => i.clueKey === clueKey('across', 1))!.input.correct).toBe(true);
 
     const wrong = buildProgressRecord(makePuzzle(['デ', 'ー', 'ネ']), emptyInstr(1000));
-    expect(wrong.items.find((i) => i.input.conceptId.endsWith('across-1'))!.input.correct).toBe(false);
+    expect(wrong.items.find((i) => i.clueKey === clueKey('across', 1))!.input.correct).toBe(false);
   });
 
   it('計測シグナルが反映される', () => {
@@ -70,26 +70,42 @@ describe('buildProgressRecord', () => {
     instr.wordFirstInputAt[clueKey('across', 1)] = 2000;
 
     const rec = buildProgressRecord(makePuzzle(['デ', 'ー', 'タ']), instr);
-    const across = rec.items.find((i) => i.input.conceptId.endsWith('across-1'))!.input;
+    const across = rec.items.find((i) => i.clueKey === clueKey('across', 1))!.input;
     expect(across.mistakeCount).toBe(2);
     expect(across.usedAdditionalHint).toBe(true);
     expect(across.solveTimeMs).toBe(3000);
+  });
+
+  it('時間は、その語の全マスが埋まった時刻までで測る（埋めた後に他の語を解いていた時間は数えない）', () => {
+    const instr = emptyInstr(60000);
+    instr.wordFirstInputAt[clueKey('across', 1)] = 2000;
+    instr.wordFilledAt = { [clueKey('across', 1)]: 5000 };
+    const rec = buildProgressRecord(makePuzzle(['デ', 'ー', 'タ']), instr);
+    expect(rec.items.find((i) => i.clueKey === clueKey('across', 1))!.input.solveTimeMs).toBe(3000);
   });
 
   it('答えを表示したワードは mastery が未知(0)になる', () => {
     const instr = emptyInstr(1000);
     instr.revealedClues[clueKey('across', 1)] = true;
     const rec = buildProgressRecord(makePuzzle(['デ', 'ー', 'タ']), instr);
-    const across = rec.items.find((i) => i.input.conceptId.endsWith('across-1'))!.input;
+    const across = rec.items.find((i) => i.clueKey === clueKey('across', 1))!.input;
     const score = scoreAttempt({ ...across, id: 'x', userId: 'local' }, 3);
     expect(score).toBe(0);
   });
 
-  it('同一内容は同じ signature になる（重複排除の鍵）', () => {
-    const a = buildProgressRecord(makePuzzle(['デ', 'ー', 'タ']), emptyInstr(1000));
-    const b = buildProgressRecord(makePuzzle(['デ', 'ー', 'タ']), emptyInstr(2000));
-    const sigA = a.items.find((i) => i.input.conceptId.endsWith('across-1'))!.signature;
-    const sigB = b.items.find((i) => i.input.conceptId.endsWith('across-1'))!.signature;
-    expect(sigA).toBe(sigB);
+  it('概念IDは盤面の位置ではなく「単元＋語」で決まる', () => {
+    const rec = buildProgressRecord(makePuzzle(['デ', 'ー', 'タ']), emptyInstr(1000), 'u1');
+    const item = rec.items.find((i) => i.clueKey === clueKey('across', 1))!;
+    expect(item.input.conceptId).toBe(conceptIdFor('u1', 'データ'));
+    expect(rec.concepts.map((c) => c.id)).toEqual([conceptIdFor('u1', 'データ'), conceptIdFor('u1', 'デンワ')]);
+    // 表記ゆれ（全角半角・大文字小文字・前後の空白）は同じ概念
+    expect(conceptIdFor('u1', ' ｄａｔａ ')).toBe(conceptIdFor('u1', 'DATA'));
+  });
+
+  it('記録候補に語のキーと埋まっている内容が付く（重複排除の鍵）', () => {
+    const rec = buildProgressRecord(makePuzzle(['デ', 'ー', 'ネ']), emptyInstr(1000));
+    const item = rec.items.find((i) => i.clueKey === clueKey('across', 1))!;
+    expect(item.clueKey).toBe(clueKey('across', 1));
+    expect(item.content).toBe('デーネ');
   });
 });

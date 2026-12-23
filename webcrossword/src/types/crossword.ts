@@ -92,8 +92,6 @@ export interface UserSettings {
   showTimer: boolean;
   showMistakes: boolean;
   autoCheckAnswers: boolean;
-  soundEnabled: boolean;
-  theme: 'light' | 'dark';
 }
 
 // パズル一覧アイテム

@@ -61,35 +61,6 @@ function SettingsPage() {
               <span>自動で答えをチェック</span>
             </label>
           </div>
-
-          <div className="setting-item">
-            <label>
-              <input
-                type="checkbox"
-                checked={settings.soundEnabled}
-                onChange={() => handleToggle('soundEnabled')}
-              />
-              <span>サウンドを有効にする</span>
-            </label>
-          </div>
-        </div>
-
-        <div className="settings-group">
-          <h2>テーマ</h2>
-
-          <div className="setting-item">
-            <label>
-              <select
-                value={settings.theme}
-                onChange={(e) =>
-                  updateSettings({ theme: e.target.value as 'light' | 'dark' })
-                }
-              >
-                <option value="light">ライト</option>
-                <option value="dark">ダーク</option>
-              </select>
-            </label>
-          </div>
         </div>
 
         <div className="settings-footer">

@@ -17,9 +17,14 @@ const INNER_H = VB_H - PAD.top - PAD.bottom;
 
 interface Props {
   data: TimelinePoint[];
+  /** 点をクリックしたとき（その日の詳細を開く用）。無ければクリックできない */
+  onSelect?: (index: number) => void;
+  /** 選択中の点（縦線で示す） */
+  selectedIndex?: number | null;
+  ariaLabel?: string;
 }
 
-export function MasteryTimelineChart({ data }: Props) {
+export function MasteryTimelineChart({ data, onSelect, selectedIndex, ariaLabel }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
 
@@ -74,9 +79,11 @@ export function MasteryTimelineChart({ data }: Props) {
         viewBox={`0 0 ${VB_W} ${VB_H}`}
         className="chart__svg"
         role="img"
-        aria-label="学習到達度の時系列推移"
+        aria-label={ariaLabel ?? '学習到達度の時系列推移'}
         onMouseMove={onMove}
         onMouseLeave={() => setHover(null)}
+        onClick={() => onSelect && hover != null && onSelect(hover)}
+        style={onSelect ? { cursor: 'pointer' } : undefined}
       >
         {/* グリッド + Y軸ラベル */}
         {yTicks.map((v) => (
@@ -118,6 +125,17 @@ export function MasteryTimelineChart({ data }: Props) {
             </text>
           );
         })}
+
+        {/* 選択中の点 */}
+        {selectedIndex != null && selectedIndex >= 0 && selectedIndex < n && (
+          <line
+            x1={x(selectedIndex)}
+            x2={x(selectedIndex)}
+            y1={PAD.top}
+            y2={PAD.top + INNER_H}
+            className="chart__selected"
+          />
+        )}
 
         {/* ホバー縦線 */}
         {hp && (

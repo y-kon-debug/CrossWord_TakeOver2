@@ -14,20 +14,19 @@ import type {
   Lecture,
   MasteryState,
 } from '../types/learning';
-import { LOCAL_USER_ID, COURSE_SIZE } from '../types/learning';
+import { LOCAL_USER_ID, lecturePuzzleIds } from '../types/learning';
 import { computeMasteryStates } from '../utils/mastery';
 import { lectureIdForPuzzle } from '../utils/recordPlay';
-
-const pad2 = (n: number) => String(n).padStart(2, '0');
-
-/** コースの回に対応する固定 lectureId（第N回 → "lec-0N"）。 */
-export const courseLectureId = (index: number) => `lec-${pad2(index)}`;
+import { ACTIVE_COURSE, courseLectures, type CourseDefinition } from '../courses';
 import {
   localStorageRepository,
   createLocalStorageRepository,
+  createSyncedRepository,
   participantPrefix,
+  writeLocalLearning,
   type LearningRepository,
 } from './learningRepository';
+import { mergeAttempts, mergeConcepts, mergeLectures, sameJson } from '../utils/mergeProgress';
 
 /** Attempt 生成時に必要なワード長を concept から引くためのマップを作る。 */
 function makeWordLengthLookup(concepts: Concept[]): (conceptId: string) => number {
@@ -69,23 +68,32 @@ interface LearningStore {
    */
   ensureLoaded: () => Promise<void>;
 
+  /**
+   * 端末の保存分を読み直して画面に反映する（別のタブで記録した分や、サーバから取り込んだ分を出すため）。
+   * 記録中で端末にまだ書かれていない分は消さない（両方を合わせる）。
+   */
+  reloadFromLocal: () => Promise<void>;
+
   /** 講義・概念のシード（初回セットアップ／ダミー投入用）。 */
   seed: (lectures: Lecture[], concepts: Concept[]) => Promise<void>;
 
-  /** 15回の固定コースを用意する（不足している回だけ空スロットで追加）。 */
-  ensureCourse: () => Promise<void>;
-
-  /** 回のタイトルを変更する。 */
-  setLectureTitle: (index: number, title: string) => Promise<void>;
+  /**
+   * コース定義の単元を学習記録に用意する。無い単元は未生成で追加し、
+   * ある単元は番号・タイトルを定義に合わせる（割り当て済みのパズルはそのまま）。
+   * コース外の記録（自由生成など）には触れない。
+   */
+  ensureCourse: (course?: CourseDefinition) => Promise<void>;
 
   /**
-   * 生成したパズルをコースの第index回に割り当て、その概念を登録する。
+   * 生成したパズルをコースの単元（lectureId）に追加し、その概念を登録する。
+   * 以前のパズルは単元に残る（解き直せる）。いちばん新しいものが puzzleId になる。
    * これで未プレイでもヒートマップに概念が並ぶ（未挑戦=未知）。
    */
-  assignPuzzleToLecture: (
-    index: number,
+  addPuzzleToLecture: (
+    lectureId: string,
     puzzleId: string,
     concepts: Concept[],
+    course?: CourseDefinition,
   ) => Promise<void>;
 
   /** 概念を id で重複排除してマージする（回の作成はしない）。 */
@@ -137,7 +145,8 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
     loadPromise = null;
     set({
       userId: participantId,
-      repository: createLocalStorageRepository(participantPrefix(participantId)),
+      // 端末に保存しつつサーバにも送る（docs/server-progress-design.md）
+      repository: createSyncedRepository(participantId),
       lectures: [],
       concepts: [],
       attempts: [],
@@ -164,6 +173,41 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
     await loadPromise;
   },
 
+  reloadFromLocal: async () => {
+    if (!get().loaded) return; // まだ読み込んでいなければ、読み込むときに最新が入る
+    const userId = get().userId;
+    const prefix = userId === LOCAL_USER_ID ? 'learning' : participantPrefix(userId);
+    const local = createLocalStorageRepository(prefix);
+    const [lectures, concepts, attempts] = await Promise.all([
+      local.loadLectures(),
+      local.loadConcepts(),
+      local.loadAttempts(),
+    ]);
+    if (get().userId !== userId) return; // 読んでいる間に参加者が変わった
+    const merged = {
+      lectures: mergeLectures(lectures, get().lectures),
+      concepts: mergeConcepts(concepts, get().concepts),
+      attempts: mergeAttempts(attempts, get().attempts),
+    };
+    if (
+      !sameJson(merged.attempts.map((a) => a.id), attempts.map((a) => a.id)) ||
+      !sameJson(merged.lectures, lectures) ||
+      merged.concepts.length !== concepts.length
+    ) {
+      writeLocalLearning(prefix, merged);
+    }
+    const s = get();
+    if (
+      merged.attempts.length === s.attempts.length &&
+      merged.concepts.length === s.concepts.length &&
+      sameJson(merged.lectures, s.lectures)
+    ) {
+      return; // 変わっていなければ描き直さない
+    }
+    set(merged);
+    get().recompute();
+  },
+
   seed: async (lectures, concepts) => {
     await get().ensureLoaded();
     const repo = get().repository;
@@ -172,48 +216,45 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
     get().recompute();
   },
 
-  ensureCourse: async () => {
+  ensureCourse: async (course = ACTIVE_COURSE) => {
     await get().ensureLoaded();
     const repo = get().repository;
     const existing = get().lectures;
-    const byIndex = new Map(existing.map((l) => [l.index, l]));
-    let changed = false;
-    const lectures = [...existing];
-    for (let i = 1; i <= COURSE_SIZE; i++) {
-      if (!byIndex.has(i)) {
-        lectures.push({ id: courseLectureId(i), index: i, title: `第${i}回`, puzzleId: null });
-        changed = true;
-      }
-    }
-    if (changed) {
-      lectures.sort((a, b) => a.index - b.index);
-      await repo.saveLectures(lectures);
-      set({ lectures });
-      get().recompute();
-    }
-  },
+    const byId = new Map(existing.map((l) => [l.id, l]));
+    const defined = courseLectures(course);
+    const definedIds = new Set(defined.map((l) => l.id));
 
-  setLectureTitle: async (index, title) => {
-    await get().ensureLoaded();
-    const repo = get().repository;
-    const lectures = get().lectures.map((l) => (l.index === index ? { ...l, title } : l));
+    let changed = false;
+    const units = defined.map((def) => {
+      const cur = byId.get(def.id);
+      if (!cur) {
+        changed = true;
+        return def;
+      }
+      if (cur.index === def.index && cur.title === def.title) return cur;
+      changed = true;
+      return { ...cur, index: def.index, title: def.title };
+    });
+    if (!changed) return;
+
+    // コースの単元を先頭に定義順で並べ、コース外の記録はその後ろにそのまま残す。
+    const lectures = [...units, ...existing.filter((l) => !definedIds.has(l.id))];
     await repo.saveLectures(lectures);
     set({ lectures });
+    get().recompute();
   },
 
-  assignPuzzleToLecture: async (index, puzzleId, incomingConcepts) => {
-    await get().ensureLoaded();
+  addPuzzleToLecture: async (lectureId, puzzleId, incomingConcepts, course = ACTIVE_COURSE) => {
+    await get().ensureCourse(course);
     const repo = get().repository;
-    // 回に puzzleId を設定（無ければ作成）。
-    let lectures = get().lectures;
-    if (lectures.some((l) => l.index === index)) {
-      lectures = lectures.map((l) => (l.index === index ? { ...l, puzzleId } : l));
-    } else {
-      lectures = [
-        ...lectures,
-        { id: courseLectureId(index), index, title: `第${index}回`, puzzleId },
-      ].sort((a, b) => a.index - b.index);
+    if (!get().lectures.some((l) => l.id === lectureId)) {
+      throw new Error(`コースに無い単元です: ${lectureId}`);
     }
+    const lectures = get().lectures.map((l) => {
+      if (l.id !== lectureId) return l;
+      const ids = lecturePuzzleIds(l).filter((id) => id !== puzzleId);
+      return { ...l, puzzleId, puzzleIds: [...ids, puzzleId] };
+    });
     // 概念をマージ。
     const byId = new Map(get().concepts.map((c) => [c.id, c]));
     for (const c of incomingConcepts) byId.set(c.id, c);
@@ -240,7 +281,8 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
     get().recompute();
   },
 
-  getLectureByPuzzleId: (puzzleId) => get().lectures.find((l) => l.puzzleId === puzzleId),
+  getLectureByPuzzleId: (puzzleId) =>
+    get().lectures.find((l) => lecturePuzzleIds(l).includes(puzzleId)),
 
   registerPlayedPuzzle: async (puzzleId, title, incomingConcepts) => {
     await get().ensureLoaded();
@@ -254,7 +296,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
         lectures.reduce((max, l) => Math.max(max, l.index), 0) + 1;
       lectures = [
         ...lectures,
-        { id: lectureId, index: nextIndex, title, puzzleId },
+        { id: lectureId, index: nextIndex, title, puzzleId, puzzleIds: [puzzleId] },
       ];
       await repo.saveLectures(lectures);
     }
@@ -281,6 +323,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       mistakeCount: input.mistakeCount,
       usedAdditionalHint: input.usedAdditionalHint,
       revealedAnswer: input.revealedAnswer,
+      ...(input.answerSeenAt != null ? { answerSeenAt: input.answerSeenAt } : {}),
       solveTimeMs: input.solveTimeMs,
       crossingRatio: input.crossingRatio,
       selfRating: input.selfRating,

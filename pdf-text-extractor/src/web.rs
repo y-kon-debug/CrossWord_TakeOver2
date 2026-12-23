@@ -34,6 +34,20 @@ pub async fn extract_from_url(url: &str) -> Result<String> {
     // Validate URL
     let parsed_url = validate_url(url)?;
 
+    // Scrapbox（Cosense）のページは本文が画面描画用のスクリプトで組み立てられ、
+    // HTML には非表示の <div> の並びとしてしか入っていないため、通常の本文抽出では拾えない。
+    // 公開プロジェクトなら公式の「本文テキスト API」で行単位の本文が取れるので、そちらを使う。
+    if let Some(api_url) = scrapbox_text_api_url(&parsed_url) {
+        let raw = fetch_html_content(api_url.as_str())
+            .await
+            .map_err(|e| anyhow!("Scrapboxのページを読めません（非公開プロジェクトか、ページ名が違う可能性があります）: {}", e))?;
+        let text = scrapbox_text_to_plain(&raw);
+        if text.trim().is_empty() {
+            return Err(anyhow!("Scrapboxのページに本文がありません: {}", url));
+        }
+        return Ok(format_text(&text));
+    }
+
     // Fetch HTML content
     let html_content = fetch_html_content(parsed_url.as_str()).await?;
 
@@ -55,6 +69,90 @@ fn validate_url(url: &str) -> Result<Url> {
         "http" | "https" => Ok(parsed),
         scheme => Err(anyhow!("Unsupported URL scheme '{}'. Only HTTP and HTTPS are supported", scheme).into()),
     }
+}
+
+/// Scrapbox のページURL（https://scrapbox.io/<プロジェクト>/<ページ名>）なら、
+/// その本文テキストAPIのURLを返す。それ以外は None。
+fn scrapbox_text_api_url(url: &Url) -> Option<Url> {
+    if url.host_str() != Some("scrapbox.io") {
+        return None;
+    }
+    let segments: Vec<&str> = url.path_segments()?.filter(|s| !s.is_empty()).collect();
+    // プロジェクトのトップ（ページ名なし）や API・添付ファイルのURLは対象外
+    if segments.len() != 2 || matches!(segments[0], "api" | "files" | "projects") {
+        return None;
+    }
+    // path_segments はパーセントエンコードされたままなので、そのまま組み立てられる
+    Url::parse(&format!(
+        "https://scrapbox.io/api/pages/{}/{}/text",
+        segments[0], segments[1]
+    ))
+    .ok()
+}
+
+/// Scrapbox の記法を取り除いて、文章として読めるテキストにする。
+/// - 行頭のインデント（箇条書きの階層）を外す
+/// - `[https://…png]` のような画像・URLだけの括弧や、裸のURLを消す
+/// - `[* 太字]` `[リンク]` `[説明 https://…]` は中の文字だけ残す
+/// - `#タグ` は # を外して語として残す
+/// - 1行が1つの文になるよう、句読点で終わらない行には「。」を付ける
+///   （後段で改行が消されるため、付けないと「自然言語処理知識表現…」のように語がつながる）
+pub(crate) fn scrapbox_text_to_plain(raw: &str) -> String {
+    use regex::Regex;
+    let bracket = Regex::new(r"\[([^\[\]]*)\]").unwrap();
+    let decoration = Regex::new(r"^(?:[\*\-/_!]+|\$)\s+").unwrap();
+    let url = Regex::new(r"https?://\S+").unwrap();
+    let tag = Regex::new(r"(^|\s)#(\S+)").unwrap();
+    let sentence_end = ['。', '．', '.', '！', '？', '!', '?', '」', '』'];
+
+    let mut out = Vec::new();
+    let mut in_block = false;
+    let mut block_indent = 0usize;
+    for line in raw.lines() {
+        let indent = line.chars().take_while(|c| c.is_whitespace()).count();
+        let body = line.trim();
+
+        // コードブロック・表（code:… / table:…）は、その下の一段深い行ごと飛ばす
+        if in_block {
+            if !body.is_empty() && indent > block_indent {
+                continue;
+            }
+            in_block = false;
+        }
+        if body.starts_with("code:") || body.starts_with("table:") {
+            in_block = true;
+            block_indent = indent;
+            continue;
+        }
+
+        // 括弧記法を内側から順にほどく（入れ子に対応するため繰り返す）
+        let mut text = body.to_string();
+        loop {
+            let next = bracket
+                .replace_all(&text, |c: &regex::Captures| {
+                    let inner = decoration.replace(&c[1], "");
+                    url.replace_all(&inner, "").trim().to_string()
+                })
+                .to_string();
+            if next == text {
+                break;
+            }
+            text = next;
+        }
+        let text = url.replace_all(&text, "");
+        let text = tag.replace_all(&text, "$1$2");
+        let text = text.trim();
+        if text.is_empty() {
+            continue;
+        }
+
+        let mut sentence = text.to_string();
+        if !sentence.ends_with(sentence_end) {
+            sentence.push('。');
+        }
+        out.push(sentence);
+    }
+    out.join("\n")
 }
 
 /// Fetch HTML content from URL.
@@ -393,6 +491,55 @@ mod tests {
         assert!(!result.contains("Read more"));
         // リンク密度が高いブロック（関連リンク集）は除外される
         assert!(!result.contains("Related link"));
+    }
+
+    #[test]
+    fn scrapbox_page_urls_map_to_text_api() {
+        let page = validate_url(
+            "https://scrapbox.io/BasicAI2026/%E4%BA%BA%E5%B7%A5%E7%9F%A5%E8%83%BD%E3%81%A8%E3%81%AF%E4%BD%95%E3%81%8B%EF%BC%9F",
+        )
+        .unwrap();
+        assert_eq!(
+            scrapbox_text_api_url(&page).unwrap().as_str(),
+            "https://scrapbox.io/api/pages/BasicAI2026/%E4%BA%BA%E5%B7%A5%E7%9F%A5%E8%83%BD%E3%81%A8%E3%81%AF%E4%BD%95%E3%81%8B%EF%BC%9F/text"
+        );
+        // 日本語のまま貼られたURLも同じ扱い（Url がエンコードする）
+        let raw = validate_url("https://scrapbox.io/BasicAI2026/人工知能とは何か？").unwrap();
+        assert_eq!(scrapbox_text_api_url(&raw), scrapbox_text_api_url(&page));
+
+        // プロジェクトのトップ・API・ほかのサイトは対象外
+        assert!(scrapbox_text_api_url(&validate_url("https://scrapbox.io/BasicAI2026/").unwrap()).is_none());
+        assert!(scrapbox_text_api_url(&validate_url("https://scrapbox.io/api/pages/x").unwrap()).is_none());
+        assert!(scrapbox_text_api_url(&validate_url("https://example.com/a/b").unwrap()).is_none());
+    }
+
+    #[test]
+    fn scrapbox_notation_becomes_plain_sentences() {
+        let raw = "人工知能とは何か？\n\
+            \t人工知能\n\
+            \t\t[https://scrapbox.io/files/abc.png]\n\
+            \t\tAlan Turing: Computing machinery https://philpapers.org/rec/TURCMA\n\
+            \t\t[* 模倣ゲーム]：人と対話して見分けがつかない\n\
+            \t\t[ヘブ則 https://bsd.neuroinf.jp/wiki/ヘブ則]\n\
+            \t\t#機械学習 と [[強化学習]]\n\
+            \tcode:example.py\n\
+            \t\tprint('skip me')\n\
+            \t自然言語処理\n\
+            \n";
+        let text = scrapbox_text_to_plain(raw);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(
+            lines,
+            vec![
+                "人工知能とは何か？",
+                "人工知能。",
+                "Alan Turing: Computing machinery。",
+                "模倣ゲーム：人と対話して見分けがつかない。",
+                "ヘブ則。",
+                "機械学習 と 強化学習。",
+                "自然言語処理。",
+            ]
+        );
     }
 
     #[test]

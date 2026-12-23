@@ -185,6 +185,168 @@ fn extract_text_from_response(response: VisionResponse) -> Result<String> {
     Ok(String::new())
 }
 
+// ---- PDF の OCR（文字情報を取り出せない PDF 用） ----
+//
+// スライドを PDF に書き出したときなどに、文字が図形（アウトライン）や画像になっていたり、
+// フォントに文字の対応表が無かったりすると、pdftotext では「•」などしか取れない。
+// そのときは Google Cloud Vision の files:annotate で、ページを画像として読み取る。
+// 1回の要求で読めるのは5ページまでなので、5ページずつ分けて送る。
+
+/// 1回の要求で読めるページ数（Vision API の上限）
+const OCR_PAGES_PER_REQUEST: usize = 5;
+/// OCR するページ数の上限（Vision は1ページごとに課金されるため）
+pub const MAX_OCR_PAGES: usize = 60;
+
+#[derive(Serialize)]
+struct FileRequest {
+    requests: Vec<AnnotateFileRequest>,
+}
+
+#[derive(Serialize)]
+struct AnnotateFileRequest {
+    #[serde(rename = "inputConfig")]
+    input_config: InputConfig,
+    features: Vec<Feature>,
+    pages: Vec<usize>,
+}
+
+#[derive(Serialize)]
+struct InputConfig {
+    content: String,
+    #[serde(rename = "mimeType")]
+    mime_type: String,
+}
+
+#[derive(Deserialize)]
+struct FileResponse {
+    responses: Vec<AnnotateFileResponse>,
+}
+
+#[derive(Deserialize)]
+struct AnnotateFileResponse {
+    #[serde(default)]
+    responses: Vec<PageResponse>,
+    #[serde(rename = "totalPages")]
+    total_pages: Option<usize>,
+    error: Option<VisionError>,
+}
+
+#[derive(Deserialize)]
+struct PageResponse {
+    #[serde(rename = "fullTextAnnotation")]
+    full_text_annotation: Option<FullTextAnnotation>,
+    error: Option<VisionError>,
+}
+
+#[derive(Deserialize)]
+struct FullTextAnnotation {
+    text: Option<String>,
+}
+
+/// ページ番号（1始まり）を5ページずつの組に分ける。上限 MAX_OCR_PAGES まで。
+pub(crate) fn ocr_page_batches(total_pages: usize) -> Vec<Vec<usize>> {
+    let pages: Vec<usize> = (1..=total_pages.clamp(1, MAX_OCR_PAGES)).collect();
+    pages.chunks(OCR_PAGES_PER_REQUEST).map(|c| c.to_vec()).collect()
+}
+
+/// PDF を Google Cloud Vision で OCR し、ページ順につないだ文字列を返す。
+/// `page_count` は pdftotext などで分かったページ数（分からなければ 1 以上の概数でよい）。
+pub async fn extract_pdf_text_ocr(pdf_path: &Path, page_count: usize) -> Result<String> {
+    let api_key = get_api_key()?;
+    let bytes = fs::read(pdf_path)
+        .await
+        .with_context(|| format!("Failed to read PDF file: {}", pdf_path.display()))?;
+    if bytes.is_empty() {
+        return Err(anyhow!("PDF file is empty: {}", pdf_path.display()));
+    }
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    let content = STANDARD.encode(&bytes);
+
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(90))
+        .build()
+        .with_context(|| "Failed to create HTTP client")?;
+    let url = format!("https://vision.googleapis.com/v1/files:annotate?key={}", api_key);
+
+    let batches = ocr_page_batches(page_count);
+    println!(
+        "[PDF診断] 文字情報が取れないため OCR で読み取ります（{}ページ、{}回に分けて送信）",
+        batches.iter().map(|b| b.len()).sum::<usize>(),
+        batches.len()
+    );
+
+    // 組ごとに並行して送り、受け取りはページ順に行う
+    let handles: Vec<_> = batches
+        .into_iter()
+        .map(|pages| {
+            let client = client.clone();
+            let url = url.clone();
+            let body = FileRequest {
+                requests: vec![AnnotateFileRequest {
+                    input_config: InputConfig { content: content.clone(), mime_type: "application/pdf".to_string() },
+                    features: vec![Feature { feature_type: "DOCUMENT_TEXT_DETECTION".to_string() }],
+                    pages,
+                }],
+            };
+            tokio::spawn(async move {
+                let response = client.post(&url).json(&body).send().await.with_context(|| "Vision API request failed")?;
+                let status = response.status();
+                if !status.is_success() {
+                    let text = response.text().await.unwrap_or_default();
+                    return Err(anyhow!("Vision API returned status: {} - {}", status, text));
+                }
+                let parsed: FileResponse =
+                    response.json().await.with_context(|| "Failed to parse Vision API response")?;
+                Ok::<_, anyhow::Error>(parsed)
+            })
+        })
+        .collect();
+
+    let mut texts = Vec::new();
+    let mut errors = Vec::new();
+    for handle in handles {
+        let result = handle.await.map_err(|e| anyhow!("OCR task failed: {}", e)).and_then(|r| r);
+        match result {
+            Ok(parsed) => {
+                for file in parsed.responses {
+                    if let Some(e) = file.error {
+                        errors.push(e.message.unwrap_or_default());
+                        continue;
+                    }
+                    if let Some(total) = file.total_pages {
+                        if total > MAX_OCR_PAGES {
+                            println!("[PDF診断] {}ページのうち先頭{}ページだけを OCR しました", total, MAX_OCR_PAGES);
+                        }
+                    }
+                    for page in file.responses {
+                        if let Some(e) = page.error {
+                            errors.push(e.message.unwrap_or_default());
+                        } else if let Some(text) = page.full_text_annotation.and_then(|a| a.text) {
+                            texts.push(text);
+                        }
+                    }
+                }
+            }
+            Err(e) => errors.push(e.to_string()),
+        }
+    }
+
+    let joined = texts.join("\n");
+    println!(
+        "[PDF診断] OCR 抽出文字数={} 失敗={}件{}",
+        joined.trim().chars().count(),
+        errors.len(),
+        errors.first().map(|e| format!("（例: {}）", e)).unwrap_or_default()
+    );
+    if joined.trim().is_empty() {
+        return Err(anyhow!(
+            "PDF を OCR しても文字を読み取れませんでした{}",
+            errors.first().map(|e| format!(": {}", e)).unwrap_or_default()
+        ));
+    }
+    Ok(joined)
+}
+
 /// Validate image file exists and has supported format
 fn validate_image_file(image_path: &Path) -> Result<()> {
     // Check if file exists
@@ -273,5 +435,19 @@ mod tests {
         let result = get_api_key();
         assert!(result.is_err());
         assert!(result.unwrap_err().to_string().contains("environment variable not set"));
+    }
+}
+#[cfg(test)]
+mod ocr_tests {
+    use super::*;
+
+    #[test]
+    fn pages_are_sent_five_at_a_time_up_to_the_limit() {
+        assert_eq!(ocr_page_batches(1), vec![vec![1]]);
+        assert_eq!(ocr_page_batches(7), vec![vec![1, 2, 3, 4, 5], vec![6, 7]]);
+        let many = ocr_page_batches(200);
+        assert_eq!(many.iter().map(|b| b.len()).sum::<usize>(), MAX_OCR_PAGES);
+        assert!(many.iter().all(|b| b.len() <= 5));
+        assert_eq!(ocr_page_batches(0), vec![vec![1]]);
     }
 }

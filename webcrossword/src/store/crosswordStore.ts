@@ -8,8 +8,42 @@ import type {
   GameProgress,
   UserSettings,
 } from '../types/crossword'
-import { generateCrossword, APIError } from '../services/api'
+import { generateCrossword, APIError, type CourseGenerationRequest } from '../services/api'
 import { clueKey } from '../utils/recordPlay'
+import { useLearningStore } from './learningStore'
+
+/**
+ * 開き直しても引き継ぐ、語ごとの計測値（参加者×パズルごとに自動保存）。
+ * これが画面を開いている間だけの値だと、保存した盤面を開き直したときに
+ * 「答えを見た」「ミスした」が消え、同じ答えが「自力で正解」として再記録されてしまう。
+ */
+export interface PlayMeta {
+  wordMistakes: Record<string, number>
+  additionalHintUsed: Record<string, boolean>
+  revealedClues: Record<string, boolean>
+  /** clueKey -> そのワードの答えを最後に見た時刻。リセットしても消さない（見た当日の解き直しを区別するため） */
+  answerSeenAt: Record<string, number>
+  /** clueKey -> 最後に記録したときに埋まっていた内容 */
+  recordedContent: Record<string, string>
+}
+
+const emptyPlayMeta = (): PlayMeta => ({
+  wordMistakes: {},
+  additionalHintUsed: {},
+  revealedClues: {},
+  answerSeenAt: {},
+  recordedContent: {},
+})
+
+/**
+ * 参加者×パズルのキー。保存した盤面や計測値を参加者ごとに分け、
+ * 同じ端末で別の参加者が開いたときに前の人の答えが混ざらないようにする。
+ * 参加者は「いま学習データを読み込んでいる参加者」を使う。ID入力欄の値は
+ * 「変更」を押した瞬間に空になるが、その直後にパズル画面を閉じるときの記録は
+ * まだ前の参加者のものとして保存しなければならないため。
+ */
+export const playerPuzzleKey = (puzzleId: string) =>
+  `${useLearningStore.getState().userId}::${puzzleId}`
 
 interface CrosswordStore {
   // 現在のパズル
@@ -50,9 +84,14 @@ interface CrosswordStore {
   // キーは clueKey(direction, number)。詳細は utils/recordPlay.ts。
   wordMistakes: Record<string, number>; // 全埋め かつ 誤りでチェックされた回数
   additionalHintUsed: Record<string, boolean>; // 追加ヒントを開いたワード
-  revealedClues: Record<string, boolean>; // 答え表示時に未完成だったワード
-  wordFirstInputAt: Record<string, number>; // ワードに最初に入力した時刻
+  revealedClues: Record<string, boolean>; // 答え表示時に未完成だったワード（リセットで消す）
+  answerSeenAt: Record<string, number>; // ワードの答えを最後に見た時刻（リセットしても残す）
+  wordFirstInputAt: Record<string, number>; // ワードに最初に入力した時刻（画面を開いている間だけ）
+  wordFilledAt: Record<string, number>; // ワードの全マスが最後に埋まった時刻（画面を開いている間だけ）
+  recordedContent: Record<string, string>; // 最後に記録したときの各語の内容
   attemptsRecorded: boolean; // このパズルの完成を既に記録済みか
+  /** 参加者×パズルごとに自動保存した計測値（開き直したときに復元する） */
+  playMeta: Record<string, PlayMeta>;
   lastCheckedAt: number; // 手動「チェック」を押した時刻（進捗記録のトリガ）
 
   // 生成関連の状態
@@ -77,7 +116,17 @@ interface CrosswordStore {
   toggleShowAnswers: () => void;
 
   // 生成関連のアクション 追加difficulty?: string
-  generatePuzzle: (urls: string[], files: File[], lang?: string, difficulty?: string) => Promise<string>;
+  /**
+   * course を渡すと、その出題語リストから盤面を作る（コースの単元用）。
+   * パズルIDは生成前に決めてサーバにも渡す（サーバの生成記録と解答記録を突き合わせるため）。
+   */
+  generatePuzzle: (
+    urls: string[],
+    files: File[],
+    lang?: string,
+    difficulty?: string,
+    course?: Omit<CourseGenerationRequest, 'puzzleId'>,
+  ) => Promise<string>;
   setGenerationProgress: (progress: number, stage?: string) => void;
   setGenerationError: (error: string | null) => void;
   clearGenerationState: () => void;
@@ -86,6 +135,12 @@ interface CrosswordStore {
   // 学習到達度計測のアクション
   markAdditionalHintUsed: (direction: Direction, number: number) => void;
   markAttemptsRecorded: () => void;
+  /** 記録した語とその内容を覚える（同じ内容を二度記録しないため） */
+  markWordsRecorded: (entries: Array<[clueKey: string, content: string]>) => void;
+  /** 現在の計測値を参加者×パズルのキーで保存する */
+  snapshotPlayMeta: () => void;
+  /** 参加者が変わったとき、開いているパズルと計測値を手放す（前の人の答えを持ち越さない） */
+  clearCurrentPuzzle: () => void;
 
   // タイマー制御（パズル画面のマウント/アンマウントで呼ぶ）
   startTimer: () => void;
@@ -102,8 +157,14 @@ const defaultSettings: UserSettings = {
   showTimer: true,
   showMistakes: true,
   autoCheckAnswers: false,
-  soundEnabled: true,
-  theme: 'light',
+}
+
+/** 全マスが正しく埋まっているか（英語は大文字小文字を区別しない）。 */
+function isPuzzleSolved(puzzle: CrosswordPuzzle | null): boolean {
+  if (!puzzle) return false
+  const same = (a?: string, b?: string) =>
+    puzzle.language === 'en' ? (a ?? '').toUpperCase() === (b ?? '').toUpperCase() : a === b
+  return puzzle.grid.every((row) => row.every((cell) => cell.isBlocked || (!!cell.userInput && same(cell.userInput, cell.letter))))
 }
 
 export const useCrosswordStore = create<CrosswordStore>()(
@@ -133,9 +194,13 @@ export const useCrosswordStore = create<CrosswordStore>()(
       wordMistakes: {},
       additionalHintUsed: {},
       revealedClues: {},
+      answerSeenAt: {},
       wordFirstInputAt: {},
+      wordFilledAt: {},
+      recordedContent: {},
       attemptsRecorded: false,
       lastCheckedAt: 0,
+      playMeta: {},
 
       // 生成関連の初期状態
       isGenerating: false,
@@ -143,8 +208,9 @@ export const useCrosswordStore = create<CrosswordStore>()(
       generationStage: '',
       generationError: null,
 
-      // パズルを設定
+      // パズルを設定（同じ参加者が以前に開いたパズルなら、語ごとの計測値を復元する）
       setPuzzle: (puzzle) => {
+        const meta = get().playMeta[playerPuzzleKey(puzzle.id)] ?? emptyPlayMeta()
         set({
           puzzle,
           currentCell: null,
@@ -159,11 +225,18 @@ export const useCrosswordStore = create<CrosswordStore>()(
           // タイマーもリセット（画面を開いたときに開始する）
           accumulatedTime: 0,
           timerRunningSince: null,
-          // 新しいパズルに入るので計測をリセット
-          wordMistakes: {},
-          additionalHintUsed: {},
-          revealedClues: {},
+          // 語ごとの計測値は保存分を復元（初めてのパズルなら空）。
+          // 最初の入力時刻だけは引き継がない（引き継ぐと、閉じていた間の時間まで
+          // 解答時間に入ってしまうため。開き直した後の入力から測り直す）。
+          wordMistakes: meta.wordMistakes,
+          additionalHintUsed: meta.additionalHintUsed,
+          revealedClues: meta.revealedClues,
+          // この項目ができる前の保存分は、答えを見た時刻が分からない。「答えを見た」印が
+          // 残っている語は、リセットしたときに今日見たものとして扱う（resetGame）
+          answerSeenAt: meta.answerSeenAt ?? {},
+          recordedContent: meta.recordedContent,
           wordFirstInputAt: {},
+          wordFilledAt: {},
           attemptsRecorded: false,
         })
       },
@@ -200,9 +273,20 @@ export const useCrosswordStore = create<CrosswordStore>()(
           })
         )
 
-        // このセルを含むワード（ヨコ・タテ）について、最初の入力時刻を記録する。
-        // solveTimeMs（そのワードにかかった時間）の近似に使う。
+        // このセルを含むワード（ヨコ・タテ）について、最初の入力時刻と、全マスが埋まった時刻を記録する。
+        // solveTimeMs（そのワードにかかった時間）= 全マスが埋まった時刻 − 最初の入力時刻。
+        // 埋め終わった後に他の語を解いていた時間は数えない。書き直して埋め直したら、その時刻に更新する。
         const firstInput = { ...get().wordFirstInputAt }
+        const filledAt = { ...get().wordFilledAt }
+        const now = Date.now()
+        const markFilled = (clue: Clue, k: string) => {
+          const filled = Array.from({ length: clue.length }, (_, i) =>
+            clue.direction === 'across'
+              ? newGrid[clue.startPosition.y]?.[clue.startPosition.x + i]
+              : newGrid[clue.startPosition.y + i]?.[clue.startPosition.x],
+          ).every((cell) => !!cell?.userInput)
+          if (filled) filledAt[k] = now
+        }
         const across = puzzle.clues.across.find(
           (c) => c.startPosition.y === y && x >= c.startPosition.x && x < c.startPosition.x + c.length
         )
@@ -211,20 +295,25 @@ export const useCrosswordStore = create<CrosswordStore>()(
         )
         if (across) {
           const k = clueKey('across', across.number)
-          if (firstInput[k] === undefined) firstInput[k] = Date.now()
+          if (firstInput[k] === undefined) firstInput[k] = now
+          if (letter) markFilled(across, k)
         }
         if (down) {
           const k = clueKey('down', down.number)
-          if (firstInput[k] === undefined) firstInput[k] = Date.now()
+          if (firstInput[k] === undefined) firstInput[k] = now
+          if (letter) markFilled(down, k)
         }
 
         set({
           puzzle: { ...puzzle, grid: newGrid },
           wordFirstInputAt: firstInput,
+          wordFilledAt: filledAt,
         })
 
-        // 自動チェック機能が有効な場合、完成判定を行う
-        if (get().settings.autoCheckAnswers) {
+        // 自動チェック機能が有効な場合、完成判定を行う（間違ったマスも赤く示す）。
+        // 無効でも、全マス正しく埋まったら完成にする（完成時に解答を記録するため）。
+        // このときは間違いが1つも無いので、正誤のヒントにはならない。
+        if (get().settings.autoCheckAnswers || (!get().isCompleted && isPuzzleSolved(get().puzzle))) {
           get().checkCompletion()
         }
       },
@@ -341,6 +430,9 @@ export const useCrosswordStore = create<CrosswordStore>()(
           incorrectCells,
         })
 
+        // 語ごとのミス回数が増えたので保存しておく（開き直しても消えないように）
+        if (countMistakes) get().snapshotPlayMeta()
+
         return isComplete
       },
 
@@ -371,15 +463,15 @@ export const useCrosswordStore = create<CrosswordStore>()(
         set({
           savedProgress: {
             ...savedProgress,
-            [puzzle.id]: progress,
+            [playerPuzzleKey(puzzle.id)]: progress,
           },
         })
       },
 
-      // 進行状況を読み込み
+      // 進行状況を読み込み（いまの参加者が保存したものだけ）
       loadProgress: (puzzleId) => {
         const { savedProgress } = get()
-        const progress = savedProgress[puzzleId]
+        const progress = savedProgress[playerPuzzleKey(puzzleId)]
 
         if (progress && get().puzzle) {
           set({
@@ -408,7 +500,13 @@ export const useCrosswordStore = create<CrosswordStore>()(
         // これをしないと、リセットしても再読み込み時に savedProgress から
         // リセット前の入力が復元されてしまい、「リセット＝白紙」が一貫しない。
         const newSavedProgress = { ...savedProgress }
-        delete newSavedProgress[puzzle.id]
+        delete newSavedProgress[playerPuzzleKey(puzzle.id)]
+
+        // 答えを見た時刻を残す。時刻が無い古い印は、いま見たものとして扱う
+        const carriedAnswerSeenAt = { ...get().answerSeenAt }
+        for (const [k, revealed] of Object.entries(get().revealedClues)) {
+          if (revealed && carriedAnswerSeenAt[k] == null) carriedAnswerSeenAt[k] = Date.now()
+        }
 
         set({
           puzzle: { ...puzzle, grid: resetGrid },
@@ -425,13 +523,20 @@ export const useCrosswordStore = create<CrosswordStore>()(
           // タイマーもリセット（リセット＝白紙）
           accumulatedTime: 0,
           timerRunningSince: null,
-          // 計測もリセット（リセット＝白紙）
-          wordMistakes: {},
-          additionalHintUsed: {},
+          // ミス回数・記録済み内容・入力時刻は白紙に戻す。
+          // 「答えを見た」印は消して、解き直しは普通に記録する。ただし答えを見た時刻は残し、
+          // 見た当日の解き直しは点数に上限を付ける（覚えたての写しを「既知」にしないため。
+          // 翌日以降の解き直しは復習として普通に採点する。utils/mastery.ts の afterRevealCap）。
+          // 「追加ヒントを見た」は残す（ヒントは解き直しても同じものを見るため）。
           revealedClues: {},
+          answerSeenAt: carriedAnswerSeenAt,
+          wordMistakes: {},
+          recordedContent: {},
           wordFirstInputAt: {},
+          wordFilledAt: {},
           attemptsRecorded: false,
         })
+        get().snapshotPlayMeta()
       },
 
       // 設定を更新
@@ -467,15 +572,21 @@ export const useCrosswordStore = create<CrosswordStore>()(
             }
             if (!complete) revealed[clueKey(clue.direction, clue.number)] = true
           }
-          set({ showAnswers: willShow, revealedClues: revealed })
+          const seenAt = { ...get().answerSeenAt }
+          const now = Date.now()
+          for (const k of Object.keys(revealed)) if (revealed[k]) seenAt[k] = now
+          set({ showAnswers: willShow, revealedClues: revealed, answerSeenAt: seenAt })
+          get().snapshotPlayMeta()
         } else {
           set({ showAnswers: willShow })
         }
       },
 
       // クロスワード生成  追加 , difficulty = 'normal'
-      generatePuzzle: async (urls, files, lang = 'ja', difficulty = 'normal') => {
+      generatePuzzle: async (urls, files, lang = 'ja', difficulty = 'normal', course) => {
         const state = get()
+        // 生成されたパズルのIDを生成（タイムスタンプベース）。サーバの生成記録にも同じIDを残す
+        const puzzleId = `generated-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
 
         try {
           // 生成開始
@@ -495,11 +606,10 @@ export const useCrosswordStore = create<CrosswordStore>()(
             difficulty,
             (progress, stage) => {
               state.setGenerationProgress(progress, stage)
-            }
+            },
+            undefined,
+            course ? { ...course, puzzleId } : undefined,
           )
-
-          // 生成されたパズルのIDを生成（タイムスタンプベース）
-          const puzzleId = `generated-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
 
           // パズルにIDとタイトルを設定
           const puzzleWithId: CrosswordPuzzle = {
@@ -585,11 +695,59 @@ export const useCrosswordStore = create<CrosswordStore>()(
         const k = clueKey(direction, number)
         if (get().additionalHintUsed[k]) return
         set({ additionalHintUsed: { ...get().additionalHintUsed, [k]: true } })
+        get().snapshotPlayMeta()
       },
 
       // このパズルの完成を Attempt として記録済みにする（二重記録防止）
       markAttemptsRecorded: () => {
         set({ attemptsRecorded: true })
+      },
+
+      markWordsRecorded: (entries) => {
+        if (entries.length === 0) return
+        const next = { ...get().recordedContent }
+        for (const [k, content] of entries) next[k] = content
+        set({ recordedContent: next })
+        get().snapshotPlayMeta()
+      },
+
+      snapshotPlayMeta: () => {
+        const { puzzle, wordMistakes, additionalHintUsed, revealedClues, answerSeenAt, recordedContent, playMeta } =
+          get()
+        if (!puzzle) return
+        set({
+          playMeta: {
+            ...playMeta,
+            [playerPuzzleKey(puzzle.id)]: {
+              wordMistakes,
+              additionalHintUsed,
+              revealedClues,
+              answerSeenAt,
+              recordedContent,
+            },
+          },
+        })
+      },
+
+      clearCurrentPuzzle: () => {
+        set({
+          puzzle: null,
+          currentCell: null,
+          selectedClue: null,
+          isCompleted: false,
+          startTime: null,
+          endTime: null,
+          mistakes: 0,
+          incorrectCells: [],
+          showAnswers: false,
+          inputState: initialInputState,
+          accumulatedTime: 0,
+          timerRunningSince: null,
+          ...emptyPlayMeta(),
+          wordFirstInputAt: {},
+          wordFilledAt: {},
+          attemptsRecorded: false,
+        })
       },
 
       // タイマー開始（パズル画面表示時）。完成後は動かさない。
@@ -616,7 +774,8 @@ export const useCrosswordStore = create<CrosswordStore>()(
         savedProgress: state.savedProgress,
         savedPuzzles: state.savedPuzzles,
         settings: state.settings,
-}),
+        playMeta: state.playMeta,
+      }),
     }
   )
 )

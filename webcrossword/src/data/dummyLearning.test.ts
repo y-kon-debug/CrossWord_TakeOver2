@@ -2,13 +2,15 @@ import { describe, it, expect } from 'vitest';
 import { makeDummyLecturesAndConcepts, makeDummyAttempts } from './dummyLearning';
 import { computeMasteryStates, zoneCounts } from '../utils/mastery';
 import type { Attempt } from '../types/learning';
+import { ACTIVE_COURSE } from '../courses';
 
 describe('ダミー学習データのパイプライン検証', () => {
   const { lectures, concepts } = makeDummyLecturesAndConcepts();
+  const unitCount = ACTIVE_COURSE.units.length;
 
-  it('15回・各3概念=45概念を生成する', () => {
-    expect(lectures).toHaveLength(15);
-    expect(concepts).toHaveLength(45);
+  it('コースの単元ごとに3概念を生成する', () => {
+    expect(lectures).toHaveLength(unitCount);
+    expect(concepts).toHaveLength(unitCount * 3);
   });
 
   it('復習を重ねると既知が増え未知が減る（成長が見える）', () => {
@@ -29,11 +31,11 @@ describe('ダミー学習データのパイプライン検証', () => {
     expect(last.unknown).toBeLessThan(first.unknown);
   });
 
-  it('全 attempts を畳むと全45概念に mastery が付く', () => {
+  it('全 attempts を畳むと全概念に mastery が付く', () => {
     const attempts = makeDummyAttempts(concepts, 4);
     const states = computeMasteryStates(attempts, (id) =>
       concepts.find((c) => c.id === id)?.term.length ?? 1,
     );
-    expect(states).toHaveLength(45);
+    expect(states).toHaveLength(concepts.length);
   });
 });

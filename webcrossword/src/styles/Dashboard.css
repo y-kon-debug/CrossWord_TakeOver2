@@ -18,17 +18,6 @@
   --viz-border: rgba(11, 11, 11, 0.1);
 }
 
-:root[data-theme='dark'] .dashboard {
-  --zone-known: #3987e5;
-  --zone-boundary: #c98500;
-  --zone-unknown: #898781;
-  --viz-surface: #1a1a19;
-  --viz-ink: #ffffff;
-  --viz-ink-2: #c3c2b7;
-  --viz-grid: #2c2c2a;
-  --viz-border: rgba(255, 255, 255, 0.1);
-}
-
 /* ---- サマリ（stat tiles） ---- */
 .dashboard__summary {
   display: grid;
@@ -216,6 +205,152 @@
   align-items: center;
   gap: 0.4rem;
 }
+/* ---- 到達度の説明 ---- */
+.mastery-guide summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.mastery-guide summary::-webkit-details-marker {
+  display: none;
+}
+.mastery-guide summary::before {
+  content: '▸';
+  color: var(--viz-ink-2);
+  transition: transform 0.15s;
+}
+.mastery-guide[open] summary::before {
+  transform: rotate(90deg);
+}
+.dashboard__panel.mastery-guide summary h2 {
+  margin: 0;
+}
+.mastery-guide h3 {
+  color: var(--viz-ink);
+  font-size: 0.95rem;
+  margin: 1.25rem 0 0.4rem;
+}
+.mastery-guide p,
+.mastery-guide li {
+  color: var(--viz-ink-2);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+.mastery-guide p {
+  margin: 0 0 0.5rem;
+}
+.mastery-guide ul {
+  margin: 0 0 0.5rem;
+  padding-left: 1.25rem;
+}
+.mastery-guide__zones {
+  list-style: none;
+  padding-left: 0 !important;
+}
+.mastery-guide__zones li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.mastery-guide__table td,
+.mastery-guide__table th {
+  text-align: left !important;
+}
+.mastery-guide__note {
+  color: var(--viz-muted) !important;
+}
+
+.chart__selected {
+  stroke: var(--viz-ink);
+  stroke-width: 2;
+}
+
+/* ---- その日の変動 ---- */
+.day-detail__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+.dashboard__panel .day-detail__head h2 {
+  margin: 0;
+}
+.day-detail__picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--viz-ink-2);
+  font-size: 0.9rem;
+}
+.day-detail__picker select {
+  font-size: 0.9rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 6px;
+  border: 1px solid var(--viz-border);
+  background: var(--viz-surface);
+  color: var(--viz-ink);
+}
+.day-detail__lead {
+  color: var(--viz-ink-2);
+  font-size: 0.9rem;
+  margin: 0 0 1rem;
+}
+.day-detail__tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.day-detail__diff {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-left: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.day-detail__diff--zero {
+  color: var(--viz-muted);
+}
+.day-detail__diff--nonzero {
+  color: var(--viz-ink-2);
+}
+.day-detail__subhead {
+  color: var(--viz-ink);
+  font-size: 0.95rem;
+  margin: 1.25rem 0 0.5rem;
+}
+.day-detail__table td:nth-child(2),
+.day-detail__table td:nth-child(3),
+.day-detail__table td:nth-child(4),
+.day-detail__table th:nth-child(2),
+.day-detail__table th:nth-child(3),
+.day-detail__table th:nth-child(4),
+.day-detail__table td:nth-child(6),
+.day-detail__table th:nth-child(6) {
+  text-align: left;
+}
+.day-detail__row--up td:nth-child(3) {
+  font-weight: 700;
+}
+.day-detail__row--down td:nth-child(3) {
+  font-weight: 700;
+  text-decoration: underline;
+}
+.zone-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.zone-chip__swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
 .chart-empty {
   color: var(--viz-muted);
   text-align: center;
@@ -316,7 +451,42 @@
 }
 
 @media (max-width: 640px) {
-  .dashboard__summary {
+  .dashboard__summary,
+  .day-detail__tiles {
     grid-template-columns: 1fr;
   }
+}
+
+/* その日の変動: 点数と到達度の計算の説明（表のセルの中に1行ずつ） */
+.score-explain {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--viz-ink-2);
+}
+
+/* その日の変動の表: 説明文が入る列（到達度・点数と理由）に幅を取り、狭い画面では横にスクロールする */
+.day-detail__scroll {
+  overflow-x: auto;
+}
+.day-detail__table th,
+.day-detail__table td:nth-child(1),
+.day-detail__table td:nth-child(3),
+.day-detail__table td:nth-child(4),
+.day-detail__table td:nth-child(7) {
+  white-space: nowrap;
+}
+.day-detail__table td:nth-child(2) {
+  min-width: 8rem;
+  max-width: 12rem;
+}
+.day-detail__table td:nth-child(5) {
+  min-width: 13rem;
+}
+.day-detail__table td:nth-child(6) {
+  min-width: 18rem;
+}
+.day-detail__table .score-explain {
+  text-align: left;
 }

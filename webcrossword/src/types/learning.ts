@@ -15,16 +15,25 @@ export type MasteryZone = 'known' | 'boundary' | 'unknown';
 /** ローカル先行フェーズで使う固定の匿名ユーザーID。 */
 export const LOCAL_USER_ID = 'local';
 
-/** 講義回（全15回・原則固定）。 */
+/**
+ * 学習の単位（コースの1単元、または自由生成した1パズル）。
+ * コースの単元は src/courses の定義から作られ、id・番号・タイトルは定義に従う。
+ */
 export interface Lecture {
-  id: string; // "lec-01" .. "lec-15"
-  index: number; // 1..15
+  id: string; // コースの単元なら "basicai2026:search-basics" など
+  index: number; // 単元番号（1始まり）
   title: string;
-  puzzleId: string | null; // 対応する CrosswordPuzzle.id（未生成なら null）
+  puzzleId: string | null; // いちばん新しい CrosswordPuzzle.id（未生成なら null）
+  /**
+   * この単元で作ったパズルすべて（古い順）。作り直しても以前のパズルを解き直せるように残す。
+   * この項目ができる前のデータは無いので、lecturePuzzleIds() で読む。
+   */
+  puzzleIds?: string[];
 }
 
-/** コースの回数（固定）。 */
-export const COURSE_SIZE = 15;
+/** 単元で作ったパズルすべて（古い順）。 */
+export const lecturePuzzleIds = (lecture: Lecture): string[] =>
+  lecture.puzzleIds ?? (lecture.puzzleId ? [lecture.puzzleId] : []);
 
 /** 概念（=クロスワードの1ワード）。学習到達度の最小単位。 */
 export interface Concept {
@@ -54,6 +63,12 @@ export interface Attempt {
   mistakeCount: number; // そのワードで誤答した回数
   usedAdditionalHint: boolean; // 追加ヒントを開いたか
   revealedAnswer: boolean; // 答え表示に頼ったか
+  /**
+   * この語の答えを最後に見た時刻（この解答より前。見ていなければ無し）。
+   * 答えを見た後にリセットして解き直したときに付く。見た当日の解き直しは点数に上限を付ける
+   * （utils/mastery.ts の afterRevealCap）。別のパズルで見た分は、解答の履歴から補う。
+   */
+  answerSeenAt?: number;
   solveTimeMs?: number; // そのワードを解くのにかかった時間
   crossingRatio?: number; // 0..1: 正解確定時に交差から先に埋まっていた割合
   selfRating?: SelfRating; // ※後続フェーズ。現段階では未使用

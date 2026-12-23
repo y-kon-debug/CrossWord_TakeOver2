@@ -2,6 +2,8 @@
 name = "server"
 version = "0.1.0"
 edition = "2021"
+# `cargo run` で起動するのはサーバ（合言葉を作るコマンドは `--bin passcodes` で指定する）
+default-run = "server"
 
 [dependencies]
 # Existing dependencies
@@ -33,3 +35,6 @@ aws-sdk-s3 = "1.0"
 aws-config = "1.0"
 aws-credential-types = "1.0"
 chrono = { version = "0.4", features = ["serde"] }
+
+# 参加者の進捗（解答・パズル・解きかけの盤面）の保存先。C の SQLite を一緒にビルドする
+rusqlite = { version = "0.32", features = ["bundled"] }

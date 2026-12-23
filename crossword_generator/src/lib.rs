@@ -1,10 +1,11 @@
-use std::collections::BinaryHeap;
+﻿use std::collections::BinaryHeap;
 use std::ops::Range;
 use std::sync::Arc;
 
 mod kana;
 mod types;
 mod clue;
+mod terms;
 mod action;
 mod math_util;
 mod state;
@@ -13,7 +14,8 @@ mod en_state;
 use common_models::token::Token;
 pub use kana::{katakana_to_int, int_to_katakana};
 pub use types::{Cell, DraftClue, Clue, DraftCrosswordPuzzle, CrosswordPuzzle, Position, Size, DraftClues, Clues, AdditionalHint};
-pub use clue::{generate_jp_clue, generate_en_clue};
+pub use clue::{generate_jp_clue, generate_en_clue, generate_course_jp_clue, course_clue_prompt, CourseClueContext};
+pub use terms::select_subject_terms;
 
 pub use crate::types::Word;
 

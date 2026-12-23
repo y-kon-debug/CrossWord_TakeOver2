@@ -3,6 +3,8 @@ import {
   countZonesForAttempts,
   buildMasteryTimeline,
   buildHeatmap,
+  buildDayDetail,
+  diffCounts,
 } from './analytics';
 import { computeMasteryStates } from './mastery';
 import type { Attempt, Concept, Lecture } from '../types/learning';
@@ -63,6 +65,48 @@ describe('buildMasteryTimeline', () => {
     expect(tl[0].counts.known).toBe(1);
     expect(tl[2].counts.known).toBe(3); // 3日目には全て既知
     expect(tl[2].counts.unknown).toBe(0);
+  });
+});
+
+describe('buildDayDetail', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const day1 = new Date('2026-01-01T09:00:00').getTime();
+  const day2 = day1 + DAY;
+  // 1日目: データを正解（既知）、ビットを答えを見て（未知のまま）
+  // 2日目: ビットを正解（未知→境界）、データを答えを見て（既知→境界）
+  const attempts: Attempt[] = [
+    att({ id: 'a1', conceptId: 'lec-01-1', timestamp: day1 }),
+    att({ id: 'a2', conceptId: 'lec-01-2', timestamp: day1 + 60_000, correct: false, revealedAnswer: true }),
+    att({ id: 'a3', conceptId: 'lec-01-2', timestamp: day2 + 30 * 60_000 }),
+    att({ id: 'a4', conceptId: 'lec-01-1', timestamp: day2 + 45 * 60_000, correct: false, revealedAnswer: true }),
+  ];
+
+  it('その日の始めと終わりの内訳、解答ごとの推移を出す', () => {
+    const d = buildDayDetail(attempts, concepts, day2);
+    expect(d.start).toEqual({ known: 1, boundary: 0, unknown: 2 });
+    expect(d.end).toEqual({ known: 0, boundary: 2, unknown: 1 });
+    expect(diffCounts(d.start, d.end)).toEqual({ known: -1, boundary: 2, unknown: -1 });
+    // 先頭は「開始」、その後その日の解答2件ぶん
+    expect(d.steps.map((s) => s.label)).toEqual(['開始', '09:30', '09:45']);
+    expect(d.steps[1].counts).toEqual({ known: 1, boundary: 1, unknown: 1 });
+    expect(d.steps[2].counts).toEqual(d.end);
+  });
+
+  it('その日に解いた語の変化を、上がった→下がったの順に並べる', () => {
+    const d = buildDayDetail(attempts, concepts, day2);
+    expect(d.changes.map((c) => [c.concept.term, c.fromZone, c.toZone, c.direction])).toEqual([
+      ['ビット', 'unknown', 'boundary', 1],
+      ['データ', 'known', 'boundary', -1],
+    ]);
+    // 前日に解いていない語（メモリ）は出さない
+    expect(d.changes.some((c) => c.concept.term === 'メモリ')).toBe(false);
+  });
+
+  it('1日目は全概念が未知の状態から始まる', () => {
+    const d = buildDayDetail(attempts, concepts, day1 + 3 * 60 * 60 * 1000);
+    expect(d.start).toEqual({ known: 0, boundary: 0, unknown: 3 });
+    expect(d.steps).toHaveLength(3);
+    expect(d.changes.find((c) => c.concept.term === 'ビット')?.direction).toBe(0);
   });
 });
 

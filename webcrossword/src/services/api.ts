@@ -30,6 +30,37 @@ export interface R2CrosswordRequest {
   lang: string
   // 追加
   difficulty: string
+  /** 出題語リスト（コースの単元から生成するとき）。無ければ資料の語から選ぶ。 */
+  terms?: TermRequest[]
+  participant_id?: string
+  puzzle_id?: string
+  lecture_id?: string
+  recommended_difficulty?: string
+}
+
+/**
+ * サーバへ渡す出題語（コースの CourseTerm に、この学習者の到達度を付けたもの）。
+ * 到達度は、サーバが適応出題（到達度に合わせた語の選び方）をするときに使う。
+ */
+export interface TermRequest {
+  term: string
+  reading: string
+  level: 'basic' | 'advanced'
+  /** この語の判定。まだ出題されていなければ無し */
+  zone?: 'known' | 'boundary' | 'unknown'
+  mastery?: number
+  /** この語に解答した回数 */
+  attempts?: number
+}
+
+/** コースの単元から生成するときに付ける情報。 */
+export interface CourseGenerationRequest {
+  terms?: TermRequest[]
+  participantId?: string
+  /** 画面がこのパズルに付けるID（サーバの生成記録と解答記録を突き合わせるため） */
+  puzzleId?: string
+  lectureId?: string
+  recommendedDifficulty?: string
 }
 
 // APIエラー型
@@ -115,12 +146,24 @@ export const validateR2Input = (urls: string[], r2Files: R2FileRef[]): void => {
 }
 
 // R2リクエスト構築関数, 追加difficulty: string = 'normal'
-export const createR2Request = (urls: string[], r2Files: R2FileRef[], lang: string = 'ja', difficulty: string = 'normal'): R2CrosswordRequest => {
+export const createR2Request = (
+  urls: string[],
+  r2Files: R2FileRef[],
+  lang: string = 'ja',
+  difficulty: string = 'normal',
+  course?: CourseGenerationRequest,
+): R2CrosswordRequest => {
+  const terms = course?.terms
   return {
     urls: urls.map(url => url.trim()),
     r2_files: r2Files,
     lang: lang,
-    difficulty: difficulty
+    difficulty: difficulty,
+    ...(terms && terms.length > 0 ? { terms } : {}),
+    ...(course?.participantId ? { participant_id: course.participantId } : {}),
+    ...(course?.puzzleId ? { puzzle_id: course.puzzleId } : {}),
+    ...(course?.lectureId ? { lecture_id: course.lectureId } : {}),
+    ...(course?.recommendedDifficulty ? { recommended_difficulty: course.recommendedDifficulty } : {}),
   }
 }
 
@@ -164,7 +207,7 @@ async function startR2CrosswordGeneration(
   lang: string = 'ja',
   // 追加
   difficulty: string = 'normal',
-
+  course: CourseGenerationRequest | undefined,
   onProgress?: ProgressCallback,
   cancellationToken?: CancellationToken
 ): Promise<SessionResponse> {
@@ -206,12 +249,7 @@ async function startR2CrosswordGeneration(
   }
 
   // Step 3: R2ファイル参照をバックエンドに送信
-  const r2Request = createR2Request(
-  urls,
-  r2Files,
-  lang,
-  difficulty
-)
+  const r2Request = createR2Request(urls, r2Files, lang, difficulty, course)
 
   console.log('generateCrossword: API呼び出し開始')
   onProgress?.(28, 'サーバーで処理開始...')
@@ -328,11 +366,12 @@ export const generateCrossword = async (
   // 追加
   difficulty: string = 'normal',
   onProgress?: ProgressCallback,
-  cancellationToken?: CancellationToken
+  cancellationToken?: CancellationToken,
+  course?: CourseGenerationRequest,
 ): Promise<CrosswordPuzzle> => {
   try {
     // 1. R2アップロード → セッション開始API呼び出し
-    const sessionResponse = await startR2CrosswordGeneration(urls, files, lang, difficulty, onProgress, cancellationToken)
+    const sessionResponse = await startR2CrosswordGeneration(urls, files, lang, difficulty, course, onProgress, cancellationToken)
 
     console.log('セッション開始完了:', sessionResponse.session_id)
     onProgress?.(30, 'サーバーで処理中...')

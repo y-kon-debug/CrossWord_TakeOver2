@@ -94,6 +94,52 @@ pub fn extract_from_pdf(pdf_path: &Path) -> Result<String> {
     Ok(formatted_text)
 }
 
+/// PDF から文字を取り出す。まず pdftotext で取り出し、文字がほとんど取れなかったとき
+/// （スライドの文字が図形・画像になっている PDF など）は Google Cloud Vision の OCR で読み直す。
+///
+/// OCR には環境変数 `GOOGLE_CLOUD_VISION_API_KEY` が必要（1ページごとに課金される）。
+/// キーが無い・OCR に失敗したときは、pdftotext で取れた分だけで続ける（それも無ければエラー）。
+pub async fn extract_from_pdf_auto(pdf_path: &Path) -> Result<String> {
+    let path = pdf_path.to_path_buf();
+    let raw = tokio::task::spawn_blocking(move || pdf::pdf_raw_text(&path))
+        .await
+        .map_err(|e| anyhow::anyhow!("PDF extraction task failed: {}", e))??;
+
+    if !pdf::needs_ocr(&raw) {
+        return Ok(format_text(&raw));
+    }
+
+    // OCR できなかったとき: pdftotext で少しでも取れていればそれで続け、無ければ理由付きのエラーにする
+    let fallback = |reason: &str| {
+        if pdf::meaningful_chars(&raw) > 0 {
+            Ok(format_text(&raw))
+        } else {
+            Err(anyhow::anyhow!(
+                "PDFから文字を取り出せませんでした（文字が画像や図形になっているPDFです）。{}",
+                reason
+            ))
+        }
+    };
+
+    if std::env::var("GOOGLE_CLOUD_VISION_API_KEY").map(|k| k.trim().is_empty()).unwrap_or(true) {
+        println!("[PDF診断] 文字がほとんど取れませんでしたが、GOOGLE_CLOUD_VISION_API_KEY が無いため OCR できません");
+        return fallback("OCR で読むには GOOGLE_CLOUD_VISION_API_KEY の設定が必要です");
+    }
+
+    match image::extract_pdf_text_ocr(pdf_path, pdf::page_count(&raw)).await {
+        Ok(text) => Ok(format_text(&text)),
+        Err(e) => {
+            eprintln!("Warning: PDF の OCR に失敗しました: {}", e);
+            let reason = if e.to_string().contains("403") {
+                "OCR（Google Cloud Vision）が API キーを拒否しました。キーの API 制限・Vision API の有効化・請求先の設定を確認してください"
+            } else {
+                "OCR（Google Cloud Vision）での読み取りにも失敗しました"
+            };
+            fallback(reason)
+        }
+    }
+}
+
 /// Extract text from an image file using Google Cloud Vision API.
 ///
 /// This function extracts and formats text from an image file using Google Cloud Vision API REST endpoint.

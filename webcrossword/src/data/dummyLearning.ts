@@ -10,53 +10,44 @@
 
 import type { Attempt, Concept, Lecture } from '../types/learning';
 import { LOCAL_USER_ID } from '../types/learning';
+import { ACTIVE_COURSE, courseLectures, type CourseDefinition } from '../courses';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-// 各回のダミータイトルと、その回に出てくるダミー概念（カタカナ語）。
-const LECTURE_SEED: { title: string; terms: string[] }[] = [
-  { title: '第1回 情報とデータ', terms: ['データ', 'ジョウホウ', 'ビット'] },
-  { title: '第2回 コンピュータの構成', terms: ['シーピーユー', 'メモリ', 'レジスタ'] },
-  { title: '第3回 二進数と論理', terms: ['ニシンスウ', 'ロンリ', 'ゲート'] },
-  { title: '第4回 アルゴリズム基礎', terms: ['アルゴリズム', 'ループ', 'ハイレツ'] },
-  { title: '第5回 データ構造', terms: ['スタック', 'キュー', 'リスト'] },
-  { title: '第6回 探索と整列', terms: ['タンサク', 'ソート', 'サイキ'] },
-  { title: '第7回 計算量', terms: ['ケイサンリョウ', 'オーダー', 'コウリツ'] },
-  { title: '第8回 ネットワーク', terms: ['パケット', 'プロトコル', 'アイピー'] },
-  { title: '第9回 データベース', terms: ['テーブル', 'スキーマ', 'クエリ'] },
-  { title: '第10回 オペレーティングシステム', terms: ['プロセス', 'スレッド', 'カーネル'] },
-  { title: '第11回 セキュリティ', terms: ['アンゴウ', 'ニンショウ', 'カギ'] },
-  { title: '第12回 ソフトウェア工学', terms: ['モジュール', 'テスト', 'バグ'] },
-  { title: '第13回 人工知能', terms: ['モデル', 'ガクシュウ', 'ニューロン'] },
-  { title: '第14回 Web技術', terms: ['ブラウザ', 'サーバ', 'エイチティーエムエル'] },
-  { title: '第15回 総合演習', terms: ['セッケイ', 'ジッソウ', 'ヒョウカ'] },
+// 単元ごとのダミー概念（カタカナ語）。単元の並び順に使い、足りなければ先頭から繰り返す。
+// 見た目の確認用で、実際の出題語ではない。
+const DUMMY_TERMS: string[][] = [
+  ['セイセイエーアイ', 'チャットボット', 'プロンプト'],
+  ['チューリングテスト', 'ジンコウチノウ', 'チシキ'],
+  ['エージェント', 'センサ', 'カンキョウ'],
+  ['タンサク', 'ジョウタイクウカン', 'キュー'],
+  ['ヒューリスティック', 'エースター', 'ヒョウカカンスウ'],
+  ['ミニマックス', 'アルファベータ', 'ゲームキ'],
+  ['ドウテキケイカクホウ', 'ベルマン', 'サイテキカ'],
+  ['ベイズ', 'ジゴカクリツ', 'ジゼンカクリツ'],
+  ['ナイーブベイズ', 'ベイジアンネット', 'ユウド'],
+  ['メイダイ', 'ジュツゴ', 'スイロン'],
+  ['レゾリューション', 'ショウメイ', 'シツモンオウトウ'],
 ];
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
-/** ダミーの15回＋概念を生成する。puzzleId は「まだ紐付けなし」を表すプレースホルダ。 */
-export function makeDummyLecturesAndConcepts(): {
+/** コースの単元＋各3つのダミー概念を生成する。puzzleId は「まだ紐付けなし」を表すプレースホルダ。 */
+export function makeDummyLecturesAndConcepts(course: CourseDefinition = ACTIVE_COURSE): {
   lectures: Lecture[];
   concepts: Concept[];
 } {
   const lectures: Lecture[] = [];
   const concepts: Concept[] = [];
 
-  LECTURE_SEED.forEach((seed, i) => {
-    const index = i + 1;
-    const lectureId = `lec-${pad2(index)}`;
-    lectures.push({
-      id: lectureId,
-      index,
-      title: seed.title,
-      puzzleId: `dummy-puzzle-${pad2(index)}`,
-    });
-    seed.terms.forEach((term, j) => {
+  courseLectures(course).forEach((lecture, i) => {
+    lectures.push({ ...lecture, puzzleId: `dummy-puzzle-${pad2(lecture.index)}` });
+    DUMMY_TERMS[i % DUMMY_TERMS.length].forEach((term, j) => {
       concepts.push({
-        id: `${lectureId}-${j + 1}`,
-        lectureId,
+        id: `${lecture.id}-${j + 1}`,
+        lectureId: lecture.id,
         term,
-        clueText: `${seed.title} の重要語 ${j + 1}`,
+        clueText: `${lecture.title} の重要語 ${j + 1}（ダミー）`,
       });
     });
   });

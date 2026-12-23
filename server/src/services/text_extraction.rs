@@ -1,6 +1,6 @@
 use anyhow::Result;
 use futures::future::join_all;
-use pdf_text_extractor::{extract_from_image, extract_from_pdf, extract_from_text_file, extract_from_url};
+use pdf_text_extractor::{extract_from_image, extract_from_pdf_auto, extract_from_text_file, extract_from_url};
 use mime_guess::mime;
 
 use crate::models::request::TempFile;
@@ -70,12 +70,16 @@ pub async fn extract_texts_parallel(
             }
         }
 
-        // Process PDFs in parallel using blocking tasks
+        // Process PDFs in parallel. 文字が取れない PDF（スライドの文字が図形・画像のもの）は
+        // extract_from_pdf_auto の中で OCR に切り替える。
         let pdf_futures: Vec<_> = pdf_files.into_iter()
             .map(|file: TempFile| {
-                tokio::task::spawn_blocking(move || {
+                tokio::spawn(async move {
                     let path = file.path().to_path_buf();
-                    extract_from_pdf(&path)
+                    // file（一時ファイル）はこの中で持ち続け、読み終わるまで消さない
+                    let result = extract_from_pdf_auto(&path).await;
+                    drop(file);
+                    result
                 })
             })
             .collect();

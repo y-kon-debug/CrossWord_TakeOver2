@@ -1,0 +1,28 @@
+{
+  "description": "到達度の計算を画面（utils/mastery.ts）とサーバ（server/src/services/mastery.rs）でそろえるためのテスト用データ。expected は画面の計算結果。時刻はどの時間帯でも日付の境目をまたがない値にしてある。",
+  "concepts": [
+    { "id": "u::タンサク", "lectureId": "u", "term": "タンサク", "clueText": "" },
+    { "id": "u::ジョウタイクウカン", "lectureId": "u", "term": "ジョウタイクウカン", "clueText": "" },
+    { "id": "u::ノード", "lectureId": "u", "term": "ノード", "clueText": "" },
+    { "id": "u::グラフ", "lectureId": "u", "term": "グラフ", "clueText": "" },
+    { "id": "u::ゴール", "lectureId": "u", "term": "ゴール", "clueText": "" }
+  ],
+  "attempts": [
+    { "id": "a1", "userId": "P", "conceptId": "u::タンサク", "lectureId": "u", "timestamp": 1797900000000, "correct": true, "mistakeCount": 0, "usedAdditionalHint": false, "revealedAnswer": false, "solveTimeMs": 5000 },
+    { "id": "a2", "userId": "P", "conceptId": "u::タンサク", "lectureId": "u", "timestamp": 1797900600000, "correct": true, "mistakeCount": 2, "usedAdditionalHint": true, "revealedAnswer": false, "solveTimeMs": 20000 },
+    { "id": "a3", "userId": "P", "conceptId": "u::ジョウタイクウカン", "lectureId": "u", "timestamp": 1797900000000, "correct": false, "mistakeCount": 1, "usedAdditionalHint": false, "revealedAnswer": false, "solveTimeMs": 30000 },
+    { "id": "a4", "userId": "P", "conceptId": "u::ジョウタイクウカン", "lectureId": "u", "timestamp": 1797901200000, "correct": true, "mistakeCount": 5, "usedAdditionalHint": false, "revealedAnswer": false, "solveTimeMs": 40000, "crossingRatio": 0.5 },
+    { "id": "a5", "userId": "P", "conceptId": "u::ノード", "lectureId": "u", "timestamp": 1797900000000, "correct": true, "mistakeCount": 0, "usedAdditionalHint": false, "revealedAnswer": true },
+    { "id": "a6", "userId": "P", "conceptId": "u::ノード", "lectureId": "u", "timestamp": 1797900300000, "correct": true, "mistakeCount": 0, "usedAdditionalHint": false, "revealedAnswer": false, "solveTimeMs": 3000 },
+    { "id": "a7", "userId": "P", "conceptId": "u::ノード", "lectureId": "u", "timestamp": 1797990000000, "correct": true, "mistakeCount": 0, "usedAdditionalHint": false, "revealedAnswer": false, "solveTimeMs": 3000 },
+    { "id": "a8", "userId": "P", "conceptId": "u::グラフ", "lectureId": "u", "timestamp": 1797900000000, "correct": true, "mistakeCount": 0, "usedAdditionalHint": false, "revealedAnswer": false, "answerSeenAt": 1797899000000, "solveTimeMs": 4000 },
+    { "id": "a9", "userId": "P", "conceptId": "u::ゴール", "lectureId": "u", "timestamp": 1797900000000, "correct": true, "mistakeCount": 1, "usedAdditionalHint": false, "revealedAnswer": false, "solveTimeMs": 12000 }
+  ],
+  "expected": [
+    { "conceptId": "u::タンサク", "mastery": 0.53, "zone": "boundary", "attemptCount": 2 },
+    { "conceptId": "u::ジョウタイクウカン", "mastery": 0.182222, "zone": "unknown", "attemptCount": 2 },
+    { "conceptId": "u::ノード", "mastery": 0.72, "zone": "boundary", "attemptCount": 3 },
+    { "conceptId": "u::グラフ", "mastery": 0.5, "zone": "boundary", "attemptCount": 1 },
+    { "conceptId": "u::ゴール", "mastery": 0.783333, "zone": "known", "attemptCount": 1 }
+  ]
+}

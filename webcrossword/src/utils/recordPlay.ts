@@ -10,7 +10,8 @@
  *   - mistakeCount   : チェックでそのワードが「全埋め かつ 誤り」だった回数
  *   - usedAdditionalHint : 追加ヒントを開いたか
  *   - revealedAnswer : 「答えを表示」した時点で未完成だったワードか（=諦め）
- *   - solveTimeMs    : そのワードに最初に入力した時刻→完成時刻（近似）
+ *   - answerSeenAt   : 答えを見た後にリセットして解き直したとき、答えを最後に見た時刻
+ *   - solveTimeMs    : そのワードに最初に入力した時刻→そのワードの全マスが最後に埋まった時刻
  *   - crossingRatio  : v1 では未計測（undefined）。交差依存の厳密計測は今後の課題。
  */
 
@@ -30,8 +31,12 @@ export interface PlayInstrumentation {
   additionalHintUsed: Record<string, boolean>;
   /** clueKey -> 「答えを表示」時点で未完成だったか（諦め） */
   revealedClues: Record<string, boolean>;
+  /** clueKey -> そのワードの答えを最後に見た時刻(ms)。リセットしても消さない */
+  answerSeenAt?: Record<string, number>;
   /** clueKey -> そのワードに最初に入力した時刻(ms) */
   wordFirstInputAt: Record<string, number>;
+  /** clueKey -> そのワードの全マスが最後に埋まった時刻(ms)。無ければ completedAt を使う */
+  wordFilledAt?: Record<string, number>;
   /** 完成時刻(ms) */
   completedAt: number;
 }
@@ -39,10 +44,16 @@ export interface PlayInstrumentation {
 /** recordAttempt に渡す形（id/userId はストアが付与）。 */
 export type AttemptInput = Omit<Attempt, 'id' | 'userId'>;
 
-/** 記録候補の1件。signature は同一内容の重複記録を防ぐための鍵。 */
+/** 記録候補の1件。 */
 export interface ProgressItem {
   input: AttemptInput;
-  signature: string;
+  /** どの語か（方向-番号） */
+  clueKey: string;
+  /**
+   * いま盤面に埋まっている内容。前回記録した内容と同じなら記録しない
+   * （開き直しや何度もチェックを押したときの二重記録を防ぐ鍵）。
+   */
+  content: string;
 }
 
 export interface ProgressRecord {
@@ -55,8 +66,20 @@ export interface ProgressRecord {
 }
 
 /**
+ * 記録候補のうち、前回記録したときと内容が変わった語だけを返す。
+ * 開き直したときや何度もチェックを押したときに、同じ答えを二度記録しないための絞り込み。
+ * @param recordedContent clueKey -> 最後に記録したときの内容
+ */
+export function itemsToRecord(
+  items: ProgressItem[],
+  recordedContent: Record<string, string>,
+): ProgressItem[] {
+  return items.filter((it) => recordedContent[it.clueKey] !== it.content);
+}
+
+/**
  * パズル単体に対応する lectureId（コースに紐づかない場合のフォールバック）。
- * コースの回に割り当てられたパズルは、その回の固定ID（lec-01 等）を使う。
+ * コースの単元に割り当てられたパズルは、その単元のID（basicai2026:intro 等）を使う。
  */
 export function lectureIdForPuzzle(puzzleId: string): string {
   return `lec-${puzzleId}`;
@@ -70,17 +93,31 @@ function allCluesOf(puzzle: CrosswordPuzzle) {
   ];
 }
 
+/** 答えの表記をそろえる（全角半角・前後の空白・英字の大小を区別しない）。 */
+export function normalizeTerm(term: string): string {
+  return term.normalize('NFKC').trim().toUpperCase();
+}
+
+/**
+ * 概念（語）のID。「単元ID + 語」で決める。
+ * 盤面上の位置（ヨコ1など）ではなく語そのもので決めるので、
+ * 同じ単元で作り直したパズルに同じ語が出れば、到達度は同じ概念に積み上がる（=復習）。
+ * 逆に、別の語が同じ位置に来ても前の語の記録を引き継がない。
+ */
+export function conceptIdFor(lectureId: string, term: string): string {
+  return `${lectureId}::${normalizeTerm(term)}`;
+}
+
 /**
  * パズルの各ワードから Concept を導出する。
- * 生成時点（プレイ前）に概念を登録しておくのに使う。conceptId は
- * 「回ID + 方向-番号」で安定させる。
+ * 生成時点（プレイ前）に概念を登録しておくのに使う。
  */
 export function conceptsFromPuzzle(
   puzzle: CrosswordPuzzle,
   lectureId: string,
 ): Concept[] {
-  return allCluesOf(puzzle).map(({ clue, direction }) => ({
-    id: `${lectureId}::${clueKey(direction, clue.number)}`,
+  return allCluesOf(puzzle).map(({ clue }) => ({
+    id: conceptIdFor(lectureId, clue.answer),
     lectureId,
     term: clue.answer,
     clueText: clue.text,
@@ -110,7 +147,13 @@ function cellMatches(userInput: string | undefined, letter: string | undefined, 
 }
 
 /**
- * 現在の盤面から、「全マス入力済み」のワードだけを Attempt 候補にする。
+ * 「答えを表示」で見た語の記録上の内容。見た時点で1回だけ記録し、その後に答えを書き写しても
+ * 内容が変わらないので二度記録しない（リセットするとまた記録できる）。
+ */
+export const REVEALED_CONTENT = '\u0000revealed';
+
+/**
+ * 現在の盤面から、「全マス入力済み」のワードと「答えを表示」で見たワードを Attempt 候補にする。
  * 未完成でも“やってあるところ”をダッシュボードに反映するための要。
  * 正誤はその時点の入力から判定する（間違ったまま埋めたワードは correct=false）。
  * @param lectureId 紐づく回のID（省略時はパズル単体IDにフォールバック）
@@ -125,14 +168,17 @@ export function buildProgressRecord(
 
   for (const { clue, direction } of allCluesOf(puzzle)) {
     const cells = cellsOfClue(puzzle, clue.startPosition, clue.length, direction);
-    // 全マス入力済みのワードだけ記録する（途中のワードは未知のまま）。
-    if (cells.length === 0 || !cells.every((c) => c && c.userInput)) continue;
-
-    const correct = cells.every((c) => cellMatches(c?.userInput, c?.letter, puzzle.language));
-    const content = cells.map((c) => c?.userInput ?? '').join('');
     const key = clueKey(direction, clue.number);
-    const conceptId = `${lectureId}::${key}`;
-    const firstInput = instr.wordFirstInputAt[key];
+    const revealedAnswer = !!instr.revealedClues[key];
+    const filled = cells.length > 0 && cells.every((c) => c && c.userInput);
+    // 全マス入力済みのワードと、答えを見て諦めたワードを記録する（途中のワードは記録しない）。
+    if (!filled && !revealedAnswer) continue;
+
+    const correct = filled && cells.every((c) => cellMatches(c?.userInput, c?.letter, puzzle.language));
+    const content = revealedAnswer ? REVEALED_CONTENT : cells.map((c) => c?.userInput ?? '').join('');
+    const conceptId = conceptIdFor(lectureId, clue.answer);
+    const firstInput = revealedAnswer ? undefined : instr.wordFirstInputAt[key];
+    const answerSeenAt = revealedAnswer ? undefined : instr.answerSeenAt?.[key];
 
     const input: AttemptInput = {
       conceptId,
@@ -141,15 +187,19 @@ export function buildProgressRecord(
       correct,
       mistakeCount: instr.wordMistakes[key] ?? 0,
       usedAdditionalHint: !!instr.additionalHintUsed[key],
-      revealedAnswer: !!instr.revealedClues[key],
+      revealedAnswer,
+      ...(answerSeenAt != null ? { answerSeenAt } : {}),
       solveTimeMs:
-        firstInput != null ? Math.max(0, instr.completedAt - firstInput) : undefined,
+        firstInput != null
+          ? Math.max(0, (instr.wordFilledAt?.[key] ?? instr.completedAt) - firstInput)
+          : undefined,
       crossingRatio: undefined, // v1: 未計測
     };
 
     items.push({
       input,
-      signature: `${conceptId}|${content}|${correct ? 1 : 0}|${input.revealedAnswer ? 1 : 0}`,
+      clueKey: key,
+      content,
     });
   }
 

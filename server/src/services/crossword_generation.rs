@@ -5,7 +5,8 @@ use rand::thread_rng;
 
 use anyhow::{anyhow, Result};
 #[allow(unused_imports)] //int_to_katakanaだけデバッグ用に入れておくためにallow。
-use crossword_generator::{beamsearch, en_beamsearch, generate_jp_clue, generate_en_clue, katakana_to_int, int_to_katakana};
+use crossword_generator::{beamsearch, en_beamsearch, generate_jp_clue, generate_en_clue, generate_course_jp_clue, katakana_to_int, int_to_katakana};
+use crossword_generator::CourseClueContext;
 use crossword_generator::{AdditionalHint, DraftClue, Clue, Clues, CrosswordPuzzle};
 
 use common_models::token::Token;
@@ -16,12 +17,34 @@ const BEAM_WIDTH: usize = 10;
 const BEAM_DEPTH: usize = 15;
 
 /// Generate crossword puzzle from tokens with contexts
+/// 盤面を作るのに最低限必要な語数（交差させるには2語以上要る）。
+const MIN_BOARD_WORDS: usize = 2;
+
+/// 盤面に使える語が足りなければ、分かりやすいエラーにする。
+/// （0語のまま盤面生成に進むと乱数の範囲が空になってサーバが落ち、画面が待ったままになる）
+fn ensure_enough_words(count: usize) -> Result<()> {
+    if count < MIN_BOARD_WORDS {
+        println!("[難易度フィルタ] 盤面に使える語が{}語しかないため中止します", count);
+        return Err(anyhow!(
+            "資料からクロスワードに使える語を十分に取り出せませんでした（{}語）。\
+             資料の文字が画像になっていないか確認するか、別の資料や難易度で試してください。",
+            count
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) async fn generate_crossword(
     tokens: Vec<Token>,
     context_texts: Vec<String>,
     progress: &ProgressTracker,
     // 追加: 難易度
     difficulty: &str,
+    // 候補語がすでに難易度で選ばれているか（出題語リストのとき）。
+    // そのときは読みの長さによる間引きをしない（リストの「基本・発展」で難易度を分けているため）。
+    already_selected: bool,
+    // 科目コースの単元のパズルなら、その科目に沿ったヒント文にする（自由生成は None＝汎用のヒント文）
+    course: Option<&CourseClueContext>,
 ) -> Result<CrosswordPuzzle> {
     // Validate input - check if we have any tokens
     if tokens.is_empty() {
@@ -32,7 +55,12 @@ pub(crate) async fn generate_crossword(
     println!("[難易度フィルタ] 解析されたトークン総数: {}語", tokens.len());
 
     // 難易度に応じて候補単語を絞り込んでから変換する
-    let filtered_tokens = filter_tokens_by_difficulty(tokens, difficulty, "ja");
+    let filtered_tokens = if already_selected {
+        tokens
+    } else {
+        filter_tokens_by_difficulty(tokens, difficulty, "ja")
+    };
+    ensure_enough_words(filtered_tokens.len())?;
 
     // Convert tokens to the format expected by crossword_generator
     let (reading, surface, importances, contexts) = split_token(filtered_tokens);
@@ -50,6 +78,7 @@ pub(crate) async fn generate_crossword(
                 &draft_puzzle.language,
                 // 追加: 難易度を渡す
                 difficulty,
+                course,
             ).await;
 
             let mut across_clues: Vec<Clue> = Vec::new();
@@ -96,6 +125,7 @@ pub(crate) async fn generate_en_crossword(
 
     progress.update("board_generation", "Generating crossword layout...");
     let filtered_tokens = filter_tokens_by_difficulty(tokens, difficulty, "en");
+    ensure_enough_words(filtered_tokens.len())?;
     let result = en_beamsearch(filtered_tokens, BEAM_WIDTH, BEAM_DEPTH);
 
     progress.update("clue_generation", "Generating clues...");
@@ -107,6 +137,7 @@ pub(crate) async fn generate_en_crossword(
                 &draft_puzzle.language,
                 // 追加: 難易度を渡す
                 difficulty,
+                None,
             ).await;
 
             let mut across_clues: Vec<Clue> = Vec::new();
@@ -141,8 +172,12 @@ pub(crate) async fn generate_en_crossword(
 /// ほとんど絞り込めないことがあるため、「読みの長さで並べた際に短い方/長い方から何割を残すか」
 /// という相対的な基準にすることで、ソースの語彙傾向に関わらず難易度ごとに差が出るようにする。
 const CANDIDATE_KEEP_RATIO: f64 = 0.6;
-/// 絞り込んだ結果がこれを下回らないようにする下限（生成失敗の防止）
-const MIN_CANDIDATE_WORDS: usize = 15;
+/// 絞り込んだ結果がこれを下回らないようにする下限（生成失敗の防止）。
+/// 候補が LLM で科目の専門用語（数十語）に絞られている場合、さらに6割に減らすと
+/// 長い用語ばかりが残って交差できず、盤面に数語しか入らない。
+/// そこで、この語数までは難易度による間引きをせず、全部を盤面作りに回す
+/// （easy の「読み6文字以下」の足切りは別に効く）。
+const MIN_CANDIDATE_WORDS: usize = 40;
 
 /// 英語モードのトークンとして有効か（katakanaフィールドが英単語として扱える形か）を判定する。
 /// en_state::put_word は katakana を ASCII 英字としてそのままグリッドに敷き詰めるため、
@@ -319,6 +354,7 @@ async fn generate_clues_from_draft(
     lang: &str,
     // 追加: 難易度を渡す
     difficulty: &str,
+    course: Option<&CourseClueContext>,
 ) -> Vec<Clue> {
     // 追加
     let difficulty = difficulty.to_string();
@@ -328,6 +364,7 @@ async fn generate_clues_from_draft(
         .map(|draft_clue| {
             // 追加
             let difficulty = difficulty.clone();
+            let course = course.cloned();
             let mut context_text: String = String::new();
             let additional_hint = if draft_clue.context_position.0 == 9999usize {
                 None
@@ -354,6 +391,10 @@ async fn generate_clues_from_draft(
                     //generate_en_clue(&draft_clue.answer, &c_context_text).await
                 // 追加: 難易度を渡す
                     generate_en_clue(&draft_clue.answer, &c_context_text, &difficulty,).await
+                }
+                else if let Some(course) = &course {
+                    // 科目コースの単元: その科目の学習内容に沿ったヒント文
+                    generate_course_jp_clue(&draft_clue.answer, &draft_clue.surface, &c_context_text, &difficulty, course).await
                 }
                 else {
                     generate_jp_clue(&draft_clue.answer, &draft_clue.surface, &c_context_text, &difficulty,).await
@@ -389,4 +430,17 @@ async fn generate_clues_from_draft(
         .collect();
 
     join_all(clue_futures).await
+}
+#[cfg(test)]
+mod word_count_tests {
+    use super::*;
+
+    #[test]
+    fn too_few_words_is_a_clear_error_not_a_crash() {
+        assert!(ensure_enough_words(0).is_err());
+        assert!(ensure_enough_words(1).is_err());
+        assert!(ensure_enough_words(2).is_ok());
+        let msg = ensure_enough_words(0).unwrap_err().to_string();
+        assert!(msg.contains("十分に取り出せませんでした"));
+    }
 }

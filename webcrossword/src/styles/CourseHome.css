@@ -1,4 +1,9 @@
-/* コースホーム: 15回のカードグリッド。色トークンは Dashboard.css の .dashboard 配下を利用。 */
+/* コースホーム: 単元のカードグリッド。色トークンは Dashboard.css の .dashboard 配下を利用。 */
+.course-home__source {
+  font-size: 0.85rem;
+  margin-top: 0.25rem;
+}
+
 .course-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -17,8 +22,19 @@
 
 .course-card__head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.5rem;
+}
+.course-card__heading {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.course-card__sessions {
+  font-size: 0.72rem;
+  color: var(--viz-muted);
 }
 .course-card__index {
   flex: 0 0 auto;
@@ -34,23 +50,13 @@
   font-size: 0.85rem;
 }
 .course-card__title {
-  flex: 1;
-  min-width: 0;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  padding: 0.35rem 0.4rem;
+  margin: 0;
+  padding-top: 0.15rem;
   color: var(--viz-ink);
   font-size: 0.95rem;
   font-weight: 600;
-}
-.course-card__title:hover {
-  border-color: var(--viz-border);
-}
-.course-card__title:focus {
-  outline: none;
-  border-color: var(--zone-known);
-  background: var(--viz-surface);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .course-card__status {
@@ -85,8 +91,119 @@
 
 .course-card__actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
   margin-top: auto;
+}
+.course-card__source {
+  flex-basis: 100%;
+  font-size: 0.78rem;
+  text-align: right;
+}
+
+/* 単元の画面: パズル一覧 */
+.unit-puzzles {
+  background: var(--viz-surface);
+  border: 1px solid var(--viz-border);
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.5rem;
+}
+.unit-puzzles h2,
+.unit-create__title {
+  margin: 0 0 0.35rem;
+  font-size: 1.1rem;
+}
+.unit-puzzles__lead {
+  margin: 0 0 0.75rem;
+  font-size: 0.82rem;
+  color: var(--viz-muted);
+}
+.unit-puzzles__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.unit-puzzle {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(80px, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--viz-border);
+}
+.unit-puzzle:first-child {
+  border-top: none;
+}
+.unit-puzzle__info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.unit-puzzle__name {
+  font-weight: 600;
+  color: var(--viz-ink);
+}
+.unit-puzzle__new {
+  margin-left: 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--zone-known);
+  border: 1px solid var(--zone-known);
+  border-radius: 999px;
+  padding: 0 0.45rem;
+}
+.unit-puzzle__meta {
+  font-size: 0.78rem;
+  color: var(--viz-muted);
+}
+.unit-puzzle__play {
+  flex: 0 0 auto;
+  min-width: 5.5rem;
+}
+.unit-puzzle__play:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+@media (max-width: 480px) {
+  .unit-puzzle {
+    grid-template-columns: 1fr auto;
+  }
+  .unit-puzzle .coursebar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* 単元の画面: パズル作成 */
+.course-unit__source {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+}
+.course-unit__source h3 {
+  margin: 0;
+}
+.course-unit__note {
+  font-size: 0.85rem;
+  opacity: 0.8;
+  margin: 0.75rem 0;
+}
+.course-unit__recommend {
+  margin: 0.5rem 0 0.75rem;
+  font-size: 0.95rem;
+}
+.course-unit__recommend-detail {
+  display: block;
+  font-size: 0.8rem;
+  opacity: 0.75;
+  margin-top: 0.15rem;
 }
 .course-btn {
   flex: 1;

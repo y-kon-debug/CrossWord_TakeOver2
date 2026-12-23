@@ -1,4 +1,4 @@
-use anyhow::Result;
+﻿use anyhow::Result;
 use std::cmp::max;
 use std::ops::Range;
 use std::sync::Arc;
@@ -66,8 +66,17 @@ impl Clone for State {
 }
 
 impl State {
+    /// 盤面に置かれた語の番号（beamsearch に渡した順）。生成結果の確認・テスト用。
+    pub fn used_word_indices(&self) -> Vec<usize> {
+        self.is_used_words.iter().enumerate().filter(|(_, used)| **used).map(|(i, _)| i).collect()
+    }
+
     const DENSITY_BONUS_WEIGHT: i64 = 50;
     const OVER_SIZE_WEIGHT: i64 = -5000;
+    /// 盤面の1辺の上限（外周の黒マスを含む。実際に文字が入るのはこれより2小さい）
+    const MAX_SIDE: usize = 12;
+    /// 盤面に入る語の読みの最大文字数（これより長い語は、置くと盤面が上限を超えるので置かれない）。
+    pub const MAX_WORD_LEN: usize = Self::MAX_SIDE - 2;
     const WORD_COUNT_BONUS: i64 = 200;
     const OVERLAP_WEIGHT: i64 = 1000;
     const IMPORTANCE_WEIGHT: f64 = 1.0;
@@ -324,11 +333,24 @@ impl State {
         }
     }
 
+    /// 盤面に置いた語と表記が包含関係にある語か（「知能」と「人工知能」、「学習」と「機械学習」）。
+    /// 同じ盤面に並ぶと、片方の答えがもう片方の答えをそのまま教えてしまうので置かない。
+    fn overlaps_used_term(&self, word_index: usize) -> bool {
+        let surface = &self.shared_data.word_surfaces[word_index];
+        self.is_used_words.iter().enumerate().any(|(j, &used)| {
+            if !used {
+                return false;
+            }
+            let other = &self.shared_data.word_surfaces[j];
+            surface.contains(other.as_str()) || other.contains(surface.as_str())
+        })
+    }
+
     // 可能なアクションを取得
     fn get_actions(&self) -> Vec<Action> {
         let mut ret = Vec::new();
         for i in 0..self.shared_data.words.len() {
-            if self.is_used_words[i] {
+            if self.is_used_words[i] || self.overlaps_used_term(i) {
                 continue;
             }
             let word_len = self.shared_data.words[i].len() as i32;
@@ -376,11 +398,11 @@ impl State {
         eval += used_word_count * Self::WORD_COUNT_BONUS;
 
         // 盤面サイズペナルティ
-        if self.h > 10 {
-            eval += (self.h - 10usize) as i64 * Self::OVER_SIZE_WEIGHT;
+        if self.h > Self::MAX_SIDE {
+            eval += (self.h - Self::MAX_SIDE) as i64 * Self::OVER_SIZE_WEIGHT;
         }
-        if self.w > 10 {
-            eval += (self.w - 10usize) as i64 * Self::OVER_SIZE_WEIGHT;
+        if self.w > Self::MAX_SIDE {
+            eval += (self.w - Self::MAX_SIDE) as i64 * Self::OVER_SIZE_WEIGHT;
         }
 
         // 使用済み単語の重要度の合計を計算
@@ -598,5 +620,60 @@ impl PartialOrd for State {
 impl Ord for State {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         self.evaluated_score.cmp(&other.evaluated_score)
+    }
+}
+
+/// 盤面生成の当てはまり具合を、実際の講義（人工知能とは何か？）で選ばれた用語で測る。
+/// 手動実行: cargo test --release --lib board_density -- --ignored --nocapture
+#[cfg(test)]
+mod board_density {
+    use super::*;
+
+    pub(crate) const AI_TERMS: &[(&str, &str)] = &[
+        ("知能", "チノウ"), ("人工知能", "ジンコウチノウ"), ("学習", "ガクシュウ"), ("推論", "スイロン"),
+        ("記号", "キゴウ"), ("機械学習", "キカイガクシュウ"), ("自然言語処理", "シゼンゲンゴショリ"),
+        ("認知", "ニンチ"), ("神経回路網", "シンケイカイロモウ"), ("知識", "チシキ"), ("合理性", "ゴウリセイ"),
+        ("ニューラルネットワーク", "ニューラルネットワーク"), ("ロボティクス", "ロボティクス"),
+        ("記号システム仮説", "キゴウシステムカセツ"), ("エージェント", "エージェント"), ("確率", "カクリツ"),
+        ("コネクショニズム", "コネクショニズム"), ("ゲーム理論", "ゲームリロン"), ("認知モデル", "ニンチモデル"),
+        ("並列推論マシン", "ヘイレツスイロンマシン"), ("マルチエージェント", "マルチエージェント"),
+        ("模倣ゲーム", "モホウゲーム"), ("心理学実験", "シンリガクジッケン"), ("知識獲得", "チシキカクトク"),
+        ("学習アルゴリズム", "ガクシュウアルゴリズム"), ("サイバネティクス", "サイバネティクス"),
+        ("神経科学", "シンケイカガク"), ("長期記憶", "チョウキキオク"), ("意思決定理論", "イシケッテイリロン"),
+        ("問題解決", "モンダイカイケツ"), ("深層学習", "シンソウガクシュウ"), ("ネオコグニトロン", "ネオコグニトロン"),
+        ("ビッグデータ", "ビッグデータ"), ("論理型言語", "ロンリガタゲンゴ"), ("合理的エージェント", "ゴウリテキエージェント"),
+    ];
+
+    /// 実際の生成と同じく用語の一部をランダムに選んで盤面を作ることを繰り返し、
+    /// 盤面に入った語数の平均・最小・最大と、包含関係の語（知能と人工知能など）が並んだ回数を出す。
+    #[test]
+    #[ignore]
+    fn board_density() {
+        use rand::seq::SliceRandom;
+        const TRIALS: usize = 30;
+        const SUBSET: usize = 28;
+        let mut rng = rand::thread_rng();
+        let mut counts = Vec::new();
+        let mut giveaways = 0;
+        for _ in 0..TRIALS {
+            let mut terms: Vec<(&str, &str)> = AI_TERMS.to_vec();
+            terms.shuffle(&mut rng);
+            terms.truncate(SUBSET);
+            let words: Vec<Vec<u8>> = terms.iter().map(|(_, r)| katakana_to_int(r)).collect();
+            let surfaces: Vec<String> = terms.iter().map(|(s, _)| s.to_string()).collect();
+            let n = words.len();
+            let state = crate::beamsearch(words, surfaces.clone(), vec![(0, 0..0); n], vec![50.0; n], 10, 15);
+            let used: Vec<&String> = state.is_used_words.iter().enumerate()
+                .filter(|(_, u)| **u).map(|(i, _)| &surfaces[i]).collect();
+            if used.iter().any(|a| used.iter().any(|b| a != b && a.contains(b.as_str()))) {
+                giveaways += 1;
+            }
+            counts.push(used.len());
+        }
+        let avg = counts.iter().sum::<usize>() as f64 / TRIALS as f64;
+        println!(
+            "RESULT side={} avg_words={:.1} min={} max={} giveaway_boards={}/{}",
+            State::MAX_SIDE, avg, counts.iter().min().unwrap(), counts.iter().max().unwrap(), giveaways, TRIALS
+        );
     }
 }

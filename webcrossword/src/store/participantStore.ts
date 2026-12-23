@@ -6,6 +6,7 @@
  */
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import type { StudyCondition } from '../services/participantClient'
 
 export const PARTICIPANT_ID_MAX_LENGTH = 32
 
@@ -23,7 +24,13 @@ export function normalizeParticipantId(raw: string): string | null {
 
 interface ParticipantStore {
   participantId: string | null
+  /**
+   * 評価実験の出題方式（サーバから受け取る。端末には保存しない）。
+   * null はまだ分からない（サーバに届かない）状態で、その間はおすすめ難易度を出さない。
+   */
+  condition: StudyCondition | null
   setParticipantId: (id: string) => void
+  setCondition: (condition: StudyCondition | null) => void
   clearParticipantId: () => void
 }
 
@@ -31,9 +38,12 @@ export const useParticipantStore = create<ParticipantStore>()(
   persist(
     (set) => ({
       participantId: null,
+      condition: null,
       setParticipantId: (id) => set({ participantId: id }),
-      clearParticipantId: () => set({ participantId: null }),
+      setCondition: (condition) => set({ condition }),
+      clearParticipantId: () => set({ participantId: null, condition: null }),
     }),
-    { name: 'participant' },
+    // 出題方式は実験担当者が途中で変えることがあるので保存せず、毎回サーバに確かめる
+    { name: 'participant', partialize: (s) => ({ participantId: s.participantId }) },
   ),
 )

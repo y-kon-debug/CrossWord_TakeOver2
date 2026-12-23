@@ -67,9 +67,6 @@
   outline-offset: 2px;
 }
 
-/* ダークテーマは設定連動（data-theme）で styles/theme.css が担当する。
-   OSのprefers-color-schemeには追従しない（アプリの設定を正とするため）。 */
-
 /* レスポンシブ対応 */
 @media (max-width: 768px) {
   .clue-item {

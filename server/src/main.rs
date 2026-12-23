@@ -1,4 +1,4 @@
-use axum::{Router, extract::DefaultBodyLimit, routing::{get, post}};
+use axum::{Router, extract::DefaultBodyLimit, routing::{get, post, put}};
 use std::{env, sync::Arc, collections::HashMap};
 use tower_http::cors::CorsLayer;
 use tokio::sync::RwLock;
@@ -7,6 +7,10 @@ use crate::handlers::crossword::{generate_crossword_r2_handler, AppState};
 use crate::handlers::r2_handler::{generate_upload_urls_handler, r2_health_check_handler};
 use crate::handlers::sse::progress_stream;
 use crate::handlers::log::log_attempts_handler;
+use crate::handlers::participants::claim_participant_handler;
+use crate::handlers::progress::{
+    get_state_handler, post_attempts_handler, put_learning_handler, put_progress_handler, put_puzzle_handler,
+};
 use crate::models::progress::ProgressSessions;
 
 mod models;
@@ -46,6 +50,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync + 'static>
         .route("/progress", get(progress_stream))
         // 評価用の解答ログ（CSVに追記）
         .route("/log/attempts", post(log_attempts_handler))
+        .route("/participants/claim", post(claim_participant_handler))
+        // 参加者の進捗（端末とサーバの同期。docs/server-progress-design.md）
+        .route("/participants/{id}/state", get(get_state_handler))
+        .route("/participants/{id}/attempts", post(post_attempts_handler))
+        .route("/participants/{id}/learning", put(put_learning_handler))
+        .route("/participants/{id}/puzzles/{puzzle_id}", put(put_puzzle_handler))
+        .route("/participants/{id}/progress/{puzzle_id}", put(put_progress_handler))
         .layer(CorsLayer::permissive())
         .layer(DefaultBodyLimit::disable())
         .with_state(app_state);
@@ -54,6 +65,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync + 'static>
     let port = env::var("PORT")
         .unwrap_or_else(|_| "12000".to_string());
     let addr = format!("0.0.0.0:{}", port);
+
+    // 進捗の保存先を先に開いておく（開けなくても生成などはそのまま動く）
+    let _ = crate::services::progress_db::global();
 
     println!("Starting server on {}", addr);
 

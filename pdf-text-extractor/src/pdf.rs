@@ -22,6 +22,32 @@ pub fn extract_pdf_text(pdf_path: &Path) -> Result<String> {
     Ok(text)
 }
 
+/// pdftotext の出力のページ数（ページの区切りの改ページ記号 \f を数える）。
+pub fn page_count(text: &str) -> usize {
+    text.matches('\u{c}').count().max(1)
+}
+
+/// 意味のある文字（漢字・かな・英数字）の数。「•」や空白、記号は数えない。
+pub fn meaningful_chars(text: &str) -> usize {
+    text.chars().filter(|c| c.is_alphanumeric()).count()
+}
+
+/// 取り出した文字が少なすぎて、OCR で読み直したほうがよいか。
+/// 1ページあたり平均20文字に満たない（または全体で50文字未満）なら、
+/// 文字が図形・画像になっている PDF とみなす。
+pub fn needs_ocr(text: &str) -> bool {
+    let need = (page_count(text) * 20).max(50);
+    meaningful_chars(text) < need
+}
+
+/// pdftotext で取り出した生の文字列（中身が空でもエラーにしない）。OCR 要否の判定用。
+pub fn pdf_raw_text(pdf_path: &Path) -> Result<String> {
+    if !pdf_path.exists() {
+        return Err(anyhow::anyhow!("PDF file does not exist: {}", pdf_path.display()));
+    }
+    pdf_to_text(pdf_path)
+}
+
 fn pdf_to_text(path: &Path) -> Result<String> {
     // 使用する pdftotext のパスは環境変数 PDFTOTEXT_PATH で上書きできる。
     // Git同梱の xpdf 版(日本語非対応)ではなく poppler 版を使いたい場合などに、
@@ -67,6 +93,20 @@ mod tests {
     fn test_nonexistent_file() {
         let result = extract_pdf_text(&PathBuf::from("nonexistent.pdf"));
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn detects_pdf_without_real_text() {
+        // 実際に起きた例: スライド PDF から「•」と改ページだけが取れた
+        let bullets = "•\r\n•\r\n•\r\n\u{c}•\r\n•\r\n\u{c}•\r\n\u{c}";
+        assert_eq!(page_count(bullets), 3);
+        assert_eq!(meaningful_chars(bullets), 0);
+        assert!(needs_ocr(bullets));
+        // 普通に文字が取れた PDF は OCR しない
+        let normal = "人工知能とは、知的な振る舞いをする機械を作る研究分野である。探索や推論、学習を扱う。\u{c}".repeat(2);
+        assert!(!needs_ocr(&normal));
+        // 空白だけでも OCR 対象
+        assert!(needs_ocr("  \r\n\u{c}"));
     }
 
     #[test]

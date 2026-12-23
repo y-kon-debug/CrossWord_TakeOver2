@@ -115,6 +115,43 @@ pub struct R2CrosswordRequest {
     pub lang: String,
     // 追加: 難易度
     pub difficulty: Option<String>,
+    /// 出題語リスト（コースの単元から生成するとき）。
+    /// あればこの語から盤面を作り、無ければ資料の語の出現頻度（TF-IDF）で語を選ぶ。
+    #[serde(default)]
+    pub terms: Vec<TermEntry>,
+    /// 生成を頼んだ参加者のID。出題方式（適応／固定）を決め、生成の記録に残すのに使う。
+    #[serde(default)]
+    pub participant_id: Option<String>,
+    /// 画面がこのパズルに付けるID（生成の記録と解答の記録を突き合わせるため）。
+    #[serde(default)]
+    pub puzzle_id: Option<String>,
+    /// コースの単元のID（例: "basicai2026:logic"）。
+    #[serde(default)]
+    pub lecture_id: Option<String>,
+    /// 画面が出したおすすめの難易度（適応のときだけ）。記録用。
+    #[serde(default)]
+    pub recommended_difficulty: Option<String>,
+}
+
+/// 出題語リストの1語。
+#[derive(Debug, Deserialize, Clone, Default)]
+pub struct TermEntry {
+    /// 資料本文に出てくる表記（ヒントの文脈を探すのに使う）
+    pub term: String,
+    /// 盤面に入る答え（カタカナ）
+    pub reading: String,
+    /// "basic"（単元の中心となる語）か "advanced"（発展・周辺の語）
+    #[serde(default)]
+    pub level: String,
+    /// この学習者のこの語の到達度の判定（"known" / "boundary" / "unknown"）。まだ出題されていなければ無し。
+    #[serde(default)]
+    pub zone: Option<String>,
+    /// この学習者のこの語の到達度（0〜1）。
+    #[serde(default)]
+    pub mastery: Option<f64>,
+    /// この学習者がこの語に解答した回数。
+    #[serde(default)]
+    pub attempts: u32,
 }
 
 /// Reference to a file stored in R2
